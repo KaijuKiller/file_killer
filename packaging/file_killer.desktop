@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=file_killer
+GenericName=File Manager
+Comment=Terminal file manager with SMB support
+Exec=file_killer %f
+Terminal=true
+Icon=system-file-manager
+Categories=System;FileTools;FileManager;ConsoleOnly;
+MimeType=inode/directory;
+Keywords=files;folders;browser;smb;

@@ -1,0 +1,163 @@
+//! Simple colour themes. `Crimson` (red on black) is the default.
+
+use ratatui::style::Color;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Theme {
+    pub name: &'static str,
+    pub bg: Color,
+    pub fg: Color,
+    pub dim: Color,
+    pub accent: Color,
+    pub border: Color,
+    pub border_focus: Color,
+    pub sel_bg: Color,
+    pub sel_fg: Color,
+    pub marked: Color,
+    pub dir: Color,
+    pub exec: Color,
+    pub link: Color,
+    pub bar_bg: Color,
+    pub bar_fg: Color,
+    pub header: Color,
+    pub error: Color,
+    pub ok: Color,
+}
+
+const fn rgb(r: u8, g: u8, b: u8) -> Color {
+    Color::Rgb(r, g, b)
+}
+
+pub const THEMES: [Theme; 6] = [
+    Theme {
+        name: "Crimson",
+        bg: rgb(8, 8, 8),
+        fg: rgb(225, 215, 215),
+        dim: rgb(120, 90, 90),
+        accent: rgb(210, 20, 45),
+        border: rgb(90, 20, 25),
+        border_focus: rgb(230, 30, 55),
+        sel_bg: rgb(150, 0, 25),
+        sel_fg: rgb(255, 255, 255),
+        marked: rgb(255, 170, 60),
+        dir: rgb(255, 85, 85),
+        exec: rgb(255, 140, 120),
+        link: rgb(220, 120, 200),
+        bar_bg: rgb(60, 0, 10),
+        bar_fg: rgb(240, 220, 220),
+        header: rgb(255, 60, 80),
+        error: rgb(255, 70, 70),
+        ok: rgb(120, 220, 120),
+    },
+    Theme {
+        name: "Ocean",
+        bg: rgb(5, 12, 22),
+        fg: rgb(205, 220, 235),
+        dim: rgb(90, 110, 135),
+        accent: rgb(30, 140, 230),
+        border: rgb(25, 55, 90),
+        border_focus: rgb(60, 170, 255),
+        sel_bg: rgb(20, 80, 150),
+        sel_fg: rgb(255, 255, 255),
+        marked: rgb(255, 200, 80),
+        dir: rgb(100, 180, 255),
+        exec: rgb(120, 230, 180),
+        link: rgb(160, 140, 255),
+        bar_bg: rgb(10, 35, 65),
+        bar_fg: rgb(210, 230, 250),
+        header: rgb(90, 190, 255),
+        error: rgb(255, 100, 100),
+        ok: rgb(120, 220, 160),
+    },
+    Theme {
+        name: "Forest",
+        bg: rgb(8, 16, 8),
+        fg: rgb(210, 230, 205),
+        dim: rgb(100, 125, 95),
+        accent: rgb(60, 170, 70),
+        border: rgb(35, 70, 35),
+        border_focus: rgb(100, 210, 100),
+        sel_bg: rgb(30, 100, 40),
+        sel_fg: rgb(255, 255, 255),
+        marked: rgb(240, 210, 90),
+        dir: rgb(130, 220, 110),
+        exec: rgb(200, 240, 120),
+        link: rgb(110, 200, 200),
+        bar_bg: rgb(15, 45, 18),
+        bar_fg: rgb(220, 240, 215),
+        header: rgb(140, 230, 120),
+        error: rgb(255, 110, 90),
+        ok: rgb(150, 240, 150),
+    },
+    Theme {
+        name: "Amber",
+        bg: rgb(14, 10, 4),
+        fg: rgb(240, 220, 180),
+        dim: rgb(140, 115, 70),
+        accent: rgb(230, 150, 20),
+        border: rgb(90, 60, 15),
+        border_focus: rgb(255, 180, 40),
+        sel_bg: rgb(150, 90, 0),
+        sel_fg: rgb(255, 255, 255),
+        marked: rgb(255, 120, 80),
+        dir: rgb(255, 190, 70),
+        exec: rgb(255, 230, 120),
+        link: rgb(230, 160, 200),
+        bar_bg: rgb(60, 38, 5),
+        bar_fg: rgb(250, 230, 190),
+        header: rgb(255, 200, 80),
+        error: rgb(255, 90, 70),
+        ok: rgb(170, 230, 120),
+    },
+    Theme {
+        name: "Violet",
+        bg: rgb(12, 6, 18),
+        fg: rgb(225, 210, 240),
+        dim: rgb(115, 95, 140),
+        accent: rgb(150, 70, 230),
+        border: rgb(60, 30, 90),
+        border_focus: rgb(185, 110, 255),
+        sel_bg: rgb(95, 35, 150),
+        sel_fg: rgb(255, 255, 255),
+        marked: rgb(255, 200, 90),
+        dir: rgb(195, 140, 255),
+        exec: rgb(255, 150, 220),
+        link: rgb(120, 200, 255),
+        bar_bg: rgb(40, 15, 65),
+        bar_fg: rgb(235, 220, 250),
+        header: rgb(200, 150, 255),
+        error: rgb(255, 100, 120),
+        ok: rgb(150, 230, 170),
+    },
+    Theme {
+        name: "Mono",
+        bg: rgb(0, 0, 0),
+        fg: rgb(220, 220, 220),
+        dim: rgb(120, 120, 120),
+        accent: rgb(200, 200, 200),
+        border: rgb(80, 80, 80),
+        border_focus: rgb(235, 235, 235),
+        sel_bg: rgb(200, 200, 200),
+        sel_fg: rgb(0, 0, 0),
+        marked: rgb(255, 255, 255),
+        dir: rgb(255, 255, 255),
+        exec: rgb(200, 200, 200),
+        link: rgb(170, 170, 170),
+        bar_bg: rgb(40, 40, 40),
+        bar_fg: rgb(230, 230, 230),
+        header: rgb(255, 255, 255),
+        error: rgb(255, 255, 255),
+        ok: rgb(230, 230, 230),
+    },
+];
+
+/// Colours of the options button. It is always red, whatever the theme.
+pub const OPTIONS_BTN_BG: Color = rgb(200, 0, 25);
+pub const OPTIONS_BTN_FG: Color = rgb(255, 255, 255);
+
+pub fn index_by_name(name: &str) -> usize {
+    THEMES
+        .iter()
+        .position(|t| t.name.eq_ignore_ascii_case(name))
+        .unwrap_or(0)
+}

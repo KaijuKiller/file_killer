@@ -1,0 +1,49 @@
+# PKGBUILD for building file_killer from source with makepkg.
+# Run from this directory: makepkg -si
+pkgname=file_killer
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Terminal file manager (ratatui) with SMB browsing, themes and image thumbnails"
+arch=('x86_64' 'aarch64' 'armv7h')
+license=('MIT')
+depends=('gcc-libs' 'glibc')
+makedepends=('cargo')
+optdepends=(
+  'smbclient: list shares on SMB servers'
+  'gvfs-smb: mount SMB shares without root (gio)'
+  'cifs-utils: fallback SMB mounting (mount.cifs)'
+  'avahi: discover SMB servers by name'
+  'xdg-utils: open files with their default application'
+  'zip: compress to .zip'
+  'unzip: extract .zip archives'
+  '7zip: extract .7z archives'
+)
+options=('!lto')
+
+_srcroot="$(realpath "$startdir/../..")"
+
+prepare() {
+  cd "$_srcroot"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$_srcroot"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="$srcdir/target"
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$_srcroot"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  cargo test --frozen --release
+}
+
+package() {
+  install -Dm755 "$srcdir/target/release/file_killer" "$pkgdir/usr/bin/file_killer"
+  install -Dm644 "$_srcroot/packaging/file_killer.desktop" "$pkgdir/usr/share/applications/file_killer.desktop"
+  install -Dm644 "$_srcroot/README.md" "$pkgdir/usr/share/doc/file_killer/README.md"
+  install -Dm644 "$_srcroot/LICENSE" "$pkgdir/usr/share/licenses/file_killer/LICENSE"
+}
