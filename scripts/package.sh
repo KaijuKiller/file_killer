@@ -11,7 +11,7 @@
 #   armv7    Raspberry Pi 2 / 3 / 4 / 5 / Zero 2 W running a 32-bit OS
 #   armv6    Raspberry Pi 1 / Zero / Zero W (portable only: Arch Linux ARM dropped armv6)
 #
-# Needs: the rustup musl targets, bsdtar (libarchive), zstd. ARM targets link
+# Needs: the rustup musl targets, bsdtar (libarchive), zstd, python3. ARM targets link
 # with rust-lld (see .cargo/config.toml), so no cross C toolchain is required.
 set -euo pipefail
 
@@ -34,6 +34,13 @@ CONFIGS=(
   "armv6   arm-unknown-linux-musleabihf     -       Raspberry Pi 1/Zero/Zero W"
 )
 
+# Copyright notices of everything linked into the binary (required by the
+# MIT/BSD/Apache/MPL licences of the dependencies when shipping binaries).
+cargo fetch --locked
+python3 scripts/third_party_licenses.py "$WORK/THIRD_PARTY_LICENSES" \
+  x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
+  armv7-unknown-linux-musleabihf arm-unknown-linux-musleabihf
+
 build_arch_pkg() { # bin pacman-arch
   local BIN=$1 ARCH=$2
   local PKG="$WORK/pkg-$ARCH"
@@ -41,6 +48,7 @@ build_arch_pkg() { # bin pacman-arch
   install -Dm644 packaging/$NAME.desktop "$PKG/usr/share/applications/$NAME.desktop"
   install -Dm644 README.md "$PKG/usr/share/doc/$NAME/README.md"
   install -Dm644 LICENSE "$PKG/usr/share/licenses/$NAME/LICENSE"
+  install -Dm644 "$WORK/THIRD_PARTY_LICENSES" "$PKG/usr/share/licenses/$NAME/THIRD_PARTY_LICENSES"
 
   local BUILDDATE SIZE
   BUILDDATE=$(date +%s)
@@ -102,7 +110,7 @@ build_portable() { # bin label description
   local P="$WORK/$PNAME"
   mkdir -p "$P"
   install -m755 "$BIN" "$P/$NAME"
-  install -m644 README.md LICENSE "$P/"
+  install -m644 README.md LICENSE "$WORK/THIRD_PARTY_LICENSES" "$P/"
   # Settings next to the binary make it fully portable (see Config::portable_path).
   cat > "$P/config.toml" <<'EOF'
 # file_killer portable settings. Delete this file to use ~/.config/file_killer instead.

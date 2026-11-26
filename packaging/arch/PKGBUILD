@@ -7,7 +7,7 @@ pkgdesc="Terminal file manager (ratatui) with SMB browsing, themes and image thu
 arch=('x86_64' 'aarch64' 'armv7h')
 license=('MIT')
 depends=('gcc-libs' 'glibc')
-makedepends=('cargo')
+makedepends=('cargo' 'python')
 optdepends=(
   'smbclient: list shares on SMB servers'
   'gvfs-smb: mount SMB shares without root (gio)'
@@ -33,6 +33,7 @@ build() {
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR="$srcdir/target"
   cargo build --frozen --release
+  python3 scripts/third_party_licenses.py "$srcdir/THIRD_PARTY_LICENSES" "$(rustc -vV | sed -n 's/host: //p')"
 }
 
 check() {
@@ -46,4 +47,5 @@ package() {
   install -Dm644 "$_srcroot/packaging/file_killer.desktop" "$pkgdir/usr/share/applications/file_killer.desktop"
   install -Dm644 "$_srcroot/README.md" "$pkgdir/usr/share/doc/file_killer/README.md"
   install -Dm644 "$_srcroot/LICENSE" "$pkgdir/usr/share/licenses/file_killer/LICENSE"
+  install -Dm644 "$srcdir/THIRD_PARTY_LICENSES" "$pkgdir/usr/share/licenses/file_killer/THIRD_PARTY_LICENSES"
 }

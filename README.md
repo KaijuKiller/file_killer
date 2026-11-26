@@ -149,3 +149,13 @@ Press `F1` inside the program for the full list.
 3. Either open the repo's **Actions** tab, choose **Release**, then **Run workflow**, or push a tag: `git tag v0.3.0 && git push origin v0.3.0`.
 
 The workflow creates the `v<version>` tag and the release. It writes the notes from `packaging/release-notes.md` plus the matching `CHANGELOG.md` section, and attaches the Arch packages, the portable builds and `SHA256SUMS`. Running it again for a version that already has a release replaces that release's files.
+
+## License
+
+file_killer is released under the [MIT licence](LICENSE).
+
+Each download is a single static binary. Besides file_killer's own code it contains open-source Rust libraries, the Rust standard library and musl libc. Their licences are all permissive: mostly MIT and/or Apache-2.0, with some BSD, Zlib, ISC and BSL-1.0, plus MPL-2.0 for the unmodified `option-ext` crate. Their copyright notices are collected in `THIRD_PARTY_LICENSES`:
+- in the Arch packages, at `/usr/share/licenses/file_killer/THIRD_PARTY_LICENSES`
+- in the portable archives, next to the binary
+
+`scripts/third_party_licenses.py` generates this file from `Cargo.lock` at build time. The musl and Rust standard library notices are kept in `packaging/licenses/`.
