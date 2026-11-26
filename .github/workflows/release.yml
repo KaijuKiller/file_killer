@@ -1,0 +1,93 @@
+# Builds every download (Arch packages + portable builds for x86_64 and
+# Raspberry Pi) and publishes them as a GitHub release.
+#
+# Two ways to release:
+#   * Actions tab -> "Release" -> "Run workflow": releases the version in
+#     Cargo.toml (tag v<version>) from the chosen branch, creating the tag.
+#   * Push a tag such as v0.3.0 (it must match the version in Cargo.toml).
+# If the release already exists, its files are replaced with fresh builds.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the release tag
+        run: |
+          ver=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag="v$ver"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version in Cargo.toml ($ver). Bump the version or fix the tag."
+            exit 1
+          fi
+          echo "VERSION=$ver" >> "$GITHUB_ENV"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "Releasing $tag"
+
+      - name: Install packaging tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q libarchive-tools zstd
+
+      - name: Install Rust and cross targets
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
+            armv7-unknown-linux-musleabihf arm-unknown-linux-musleabihf
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: release-${{ runner.os }}-
+
+      - name: Run tests
+        run: cargo test --locked --release
+
+      - name: Build all downloads
+        run: scripts/package.sh
+
+      - name: Write release notes
+        run: |
+          # "Which file do I need" table, then this version's CHANGELOG section
+          sed "s/{VERSION}/$VERSION/g" packaging/release-notes.md > "$RUNNER_TEMP/notes.md"
+          changes=$(awk -v v="$VERSION" '
+            $0 ~ "^## \\[?" v "\\]?([ ]|$)" { f = 1; next }
+            /^## / { f = 0 }
+            f' CHANGELOG.md)
+          if [ -n "$changes" ]; then
+            printf '\n## What'"'"'s new in %s\n%s\n' "$VERSION" "$changes" >> "$RUNNER_TEMP/notes.md"
+          fi
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(dist/*.pkg.tar.zst dist/*.tar.gz dist/SHA256SUMS)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists: replacing its files"
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "file_killer $TAG" \
+              --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          echo "### Published [file_killer $TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"

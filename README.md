@@ -139,3 +139,13 @@ Press `F1` inside the program for the full list.
 | `←→↑↓` (icon view) | move around the grid |
 | `o` / `F9`, `F3`, `F5` | options, toggle preview, refresh |
 | `q` | quit |
+
+## Releasing
+
+`.github/workflows/release.yml` builds, tests and publishes every download as a GitHub release.
+
+1. Bump `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` updates, and add a section for the new version to `CHANGELOG.md`.
+2. Commit and push to `main`.
+3. Either open the repo's **Actions** tab, choose **Release**, then **Run workflow**, or push a tag: `git tag v0.3.0 && git push origin v0.3.0`.
+
+The workflow creates the `v<version>` tag and the release. It writes the notes from `packaging/release-notes.md` plus the matching `CHANGELOG.md` section, and attaches the Arch packages, the portable builds and `SHA256SUMS`. Running it again for a version that already has a release replaces that release's files.
