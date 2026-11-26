@@ -85,7 +85,7 @@ EOF
     cd "$PKG"
     find . -exec touch -h -d "@$BUILDDATE" {} +
     files() { printf '%s\0' .PKGINFO .BUILDINFO; find usr -print0 | LANG=C sort -z; }
-    files | LANG=C bsdtar -cnf - --null --files-from - --format=mtree \
+    files | LANG=C bsdtar --uid 0 --gid 0 --uname root --gname root -cnf - --null --files-from - --format=mtree \
       --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' \
       | gzip -c -f -n > .MTREE
     touch -d "@$BUILDDATE" .MTREE
