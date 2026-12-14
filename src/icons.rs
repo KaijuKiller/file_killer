@@ -2,8 +2,6 @@
 //! picture for the icon view, and a single glyph for the details view.
 
 use crate::fs_ops::Entry;
-use crate::theme::Theme;
-use ratatui::style::Color;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -124,35 +122,6 @@ impl Kind {
         }
     }
 
-    pub fn color(self, t: &Theme) -> Color {
-        if t.name == "Mono" {
-            return match self {
-                Kind::Folder => t.dir,
-                Kind::BrokenLink => t.dim,
-                _ => t.fg,
-            };
-        }
-        match self {
-            Kind::Folder => t.dir,
-            Kind::Image => Color::Rgb(200, 120, 255),
-            Kind::Video => Color::Rgb(255, 110, 180),
-            Kind::Audio => Color::Rgb(80, 210, 230),
-            Kind::Archive => Color::Rgb(220, 160, 80),
-            Kind::Pdf => Color::Rgb(245, 75, 75),
-            Kind::Document => Color::Rgb(90, 150, 255),
-            Kind::Spreadsheet => Color::Rgb(90, 205, 110),
-            Kind::Presentation => Color::Rgb(250, 150, 60),
-            Kind::Code => Color::Rgb(150, 225, 120),
-            Kind::Text => Color::Rgb(210, 210, 210),
-            Kind::Executable => t.exec,
-            Kind::DiskImage => Color::Rgb(175, 180, 205),
-            Kind::Font => Color::Rgb(230, 200, 120),
-            Kind::Symlink => t.link,
-            Kind::BrokenLink => t.error,
-            Kind::Unknown => Color::Rgb(150, 150, 150),
-        }
-    }
-
     /// One-cell glyph for the details (text) view.
     pub fn glyph(self) -> &'static str {
         match self {
@@ -161,50 +130,170 @@ impl Kind {
             Kind::Video => "▶",
             Kind::Audio => "♪",
             Kind::Archive => "▤",
-            Kind::Pdf | Kind::Document | Kind::Presentation => "▤",
+            Kind::Pdf | Kind::Document | Kind::Presentation | Kind::Text => "≡",
             Kind::Spreadsheet => "▦",
             Kind::Code => "‹",
-            Kind::Text => "≡",
-            Kind::Executable => "✱",
+            Kind::Executable => "›",
             Kind::DiskImage => "◎",
             Kind::Font => "ƒ",
             Kind::Symlink => "↪",
             Kind::BrokenLink => "↯",
-            Kind::Unknown => "·",
+            Kind::Unknown => "?",
         }
     }
 }
 
-fn page(badge: &str) -> [String; 3] {
-    let b: String = badge.chars().take(5).collect();
-    [
-        "▛▀▀▀▀▀▜".into(),
-        format!("▌{b:^5}▐"),
-        "▙▄▄▄▄▄▟".into(),
-    ]
+// ---------------------------------------------------------------------------
+// Icon-view pictures, drawn to the style guide's icon rules (OS10):
+// an outline in `accent` whose shape names the kind of thing (folder, page
+// with a folded corner, taped box, drive), one glyph inside in `bright`, and
+// at most a small detail in `fg`. No text, no other colours.
+// ---------------------------------------------------------------------------
+
+/// Which role a pixel is drawn in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Px {
+    Outline,
+    Glyph,
+    Detail,
 }
 
-/// The 7×3 picture shown in the icon view.
-pub fn art(kind: Kind, e: &Entry) -> [String; 3] {
-    let s = |a: &str, b: &str, c: &str| [a.to_string(), b.to_string(), c.to_string()];
-    let ext = e.extension().to_uppercase();
-    let badge = |fallback: &str| if ext.is_empty() || ext.chars().count() > 5 { fallback.to_string() } else { ext.clone() };
+/// One terminal cell of an icon: a half-block character whose upper and
+/// lower halves are two pixels. `fg`/`bg` of None means the tile background.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ArtCell {
+    pub ch: char,
+    pub fg: Option<Px>,
+    pub bg: Option<Px>,
+}
+
+/// Icon size: 10×10 pixels = 10 columns × 5 rows of half-block cells.
+pub const ART_W: usize = 10;
+pub const ART_H: usize = 5;
+
+const FOLDER: [&str; 10] = [
+    "..........",
+    "OOOO......",
+    "O..OOOOOOO",
+    "O........O",
+    "OGGGGGGGGO",
+    "O........O",
+    "O........O",
+    "O........O",
+    "OOOOOOOOOO",
+    "..........",
+];
+
+const PAGE: [&str; 10] = [
+    ".OOOOOO...",
+    ".O....OO..",
+    ".O....OOO.",
+    ".O......O.",
+    ".O......O.",
+    ".O......O.",
+    ".O......O.",
+    ".O......O.",
+    ".OOOOOOOO.",
+    "..........",
+];
+
+const BOX: [&str; 10] = [
+    "..........",
+    "OOOOOOOOOO",
+    "OOOOGGOOOO",
+    ".O..GG..O.",
+    ".O..GG..O.",
+    ".O......O.",
+    ".O...DD.O.",
+    ".O......O.",
+    ".OOOOOOOO.",
+    "..........",
+];
+
+const DRIVE: [&str; 10] = [
+    "..........",
+    "..........",
+    "OOOOOOOOOO",
+    "O........O",
+    "OOOOOOOOOO",
+    "O........O",
+    "O.DDD..G.O",
+    "O........O",
+    "OOOOOOOOOO",
+    "..........",
+];
+
+/// Glyphs drawn inside a page: 6 columns × 5 rows at page column 2, row 3.
+fn page_glyph(kind: Kind) -> [&'static str; 5] {
     match kind {
-        Kind::Folder => s("▄▄▄▄   ", "███████", "███████"),
-        Kind::Image => s("▛▀▀▀▀▀▜", "▌  ▗▖ ▐", "▙▟██▙▄▟"),
-        Kind::Video => s("▞▞▞▞▞▞▞", "█  ▶  █", "█▄▄▄▄▄█"),
-        Kind::Audio => s("  ▐▀▀▀█", "  ▐   █", "▟█▌ ▟█▌"),
-        Kind::Archive => s("▛▀▀█▀▀▜", "▌  ▓  ▐", "▙▄▄█▄▄▟"),
-        Kind::Executable => s("▛▀▀▀▀▀▜", "▌ >_  ▐", "▙▄▄▄▄▄▟"),
-        Kind::DiskImage => s("▗▟▀▀▀▙▖", "▐▌ o ▐▌", "▝▜▄▄▄▛▘"),
-        Kind::Pdf => page("PDF"),
-        Kind::Font => page("Aa"),
-        Kind::Symlink => page(&format!("↪{}", badge("LINK").chars().take(4).collect::<String>())),
-        Kind::BrokenLink => page("✗LNK"),
-        Kind::Text => page(&badge("TXT")),
-        Kind::Code => page(&badge("</>")),
-        _ => page(&badge("FILE")),
+        Kind::Executable => [".G....", "..G...", ".G.GG.", "......", "......"],
+        Kind::Code => [".G..G.", "G....G", ".G..G.", "......", "......"],
+        Kind::Image => ["....G.", "......", "..G...", ".GGG.G", "GGGGGG"],
+        Kind::Audio => ["..GGGG", "..G..G", "..G..G", ".GG.GG", ".GG.GG"],
+        Kind::Video => ["..G...", "..GG..", "..GGG.", "..GG..", "..G..."],
+        Kind::Pdf => [".GGG..", "......", ".DDDD.", "......", ".DDDD."],
+        Kind::Document => [".GGGG.", "......", ".DDDD.", "......", ".DDD.."],
+        Kind::Spreadsheet => [".GGGG.", ".D..D.", ".DDDD.", ".D..D.", ".DDDD."],
+        Kind::Presentation => [".GGGG.", ".G..G.", ".GGGG.", "...D..", "..DDD."],
+        Kind::Font => ["..GG..", ".G..G.", ".GGGG.", ".G..G.", ".G..G."],
+        Kind::Symlink => ["......", ".G....", ".G..G.", ".GGGGG", "....G."],
+        Kind::BrokenLink => [".G..G.", "..GG..", "..GG..", ".G..G.", "......"],
+        Kind::Unknown => ["..GG..", "....G.", "...G..", "......", "...G.."],
+        // text and anything else page-shaped: lines of text
+        _ => ["......", ".DDDD.", "......", ".DDDD.", ".DDD.."],
     }
+}
+
+fn bitmap(kind: Kind) -> [[Option<Px>; ART_W]; 10] {
+    let base: [&str; 10] = match kind {
+        Kind::Folder => FOLDER,
+        Kind::Archive => BOX,
+        Kind::DiskImage => DRIVE,
+        _ => PAGE,
+    };
+    let px = |c: u8| match c {
+        b'O' => Some(Px::Outline),
+        b'G' => Some(Px::Glyph),
+        b'D' => Some(Px::Detail),
+        _ => None,
+    };
+    let mut m = [[None; ART_W]; 10];
+    for (y, row) in base.iter().enumerate() {
+        for (x, c) in row.bytes().enumerate() {
+            m[y][x] = px(c);
+        }
+    }
+    if !matches!(kind, Kind::Folder | Kind::Archive | Kind::DiskImage) {
+        for (dy, row) in page_glyph(kind).iter().enumerate() {
+            for (dx, c) in row.bytes().enumerate() {
+                if let Some(p) = px(c) {
+                    m[3 + dy][2 + dx] = Some(p);
+                }
+            }
+        }
+    }
+    m
+}
+
+/// The icon-view picture for a kind of item, as rows of cells.
+pub fn art(kind: Kind) -> Vec<Vec<ArtCell>> {
+    let m = bitmap(kind);
+    (0..ART_H)
+        .map(|r| {
+            (0..ART_W)
+                .map(|x| {
+                    let (top, bot) = (m[2 * r][x], m[2 * r + 1][x]);
+                    match (top, bot) {
+                        (None, None) => ArtCell { ch: ' ', fg: None, bg: None },
+                        (Some(a), None) => ArtCell { ch: '▀', fg: Some(a), bg: None },
+                        (None, Some(b)) => ArtCell { ch: '▄', fg: Some(b), bg: None },
+                        (Some(a), Some(b)) if a == b => ArtCell { ch: '█', fg: Some(a), bg: None },
+                        (Some(a), Some(b)) => ArtCell { ch: '▀', fg: Some(a), bg: Some(b) },
+                    }
+                })
+                .collect()
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -212,8 +301,6 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    /// Width of every icon picture, in cells.
-    const ART_W: usize = 7;
 
     fn entry(name: &str, dir: bool) -> Entry {
         Entry {
@@ -239,11 +326,25 @@ mod tests {
     }
 
     #[test]
-    fn art_is_fixed_width() {
+    fn art_is_fixed_size() {
         for name in ["a.png", "b.mp4", "c.mp3", "d.zip", "e.pdf", "f.rs", "g", "h.iso", "i.verylongext", "dir"] {
             let e = entry(name, name == "dir");
-            for line in art(kind_of(&e), &e) {
-                assert_eq!(line.chars().count(), ART_W, "{name}: {line:?}");
+            let a = art(kind_of(&e));
+            assert_eq!(a.len(), ART_H, "{name}");
+            assert!(a.iter().all(|row| row.len() == ART_W), "{name}");
+        }
+    }
+
+    #[test]
+    fn kinds_look_different() {
+        let kinds = [
+            Kind::Folder, Kind::Image, Kind::Video, Kind::Audio, Kind::Archive, Kind::Pdf, Kind::Document,
+            Kind::Spreadsheet, Kind::Presentation, Kind::Code, Kind::Text, Kind::Executable, Kind::DiskImage,
+            Kind::Font, Kind::Symlink, Kind::BrokenLink, Kind::Unknown,
+        ];
+        for (i, a) in kinds.iter().enumerate() {
+            for b in &kinds[i + 1..] {
+                assert_ne!(bitmap(*a), bitmap(*b), "{a:?} and {b:?} share a picture");
             }
         }
     }

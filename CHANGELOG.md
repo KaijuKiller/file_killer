@@ -2,6 +2,17 @@
 
 The release workflow copies the section for the version being released into the GitHub release notes.
 
+## 0.3.0
+- Rebuilt the interface to the Entropy_OS style guide:
+  - **Layout:** IRC layout with a one-line top bar (◆ file_killer badge, navigation, view buttons, path, key hints, the red Options button), a numbered sidebar with dividers, a status bar of `[bracketed]` fields and a prompt line where filter and go-to are typed.
+  - **Shape:** square borders everywhere.
+  - **Popups:** surface backgrounds and an accent border, with the title in the border, an accent-filled selected row and a key hint line.
+- **Themes:** they're now the guide's six (Entropy, Cobalt, Emerald, Amber, Amethyst, Mono) plus System. System reads the Entropy_OS desktop palette and recolours when it receives SIGUSR1. Crimson, Ocean, Forest and Violet still work as aliases. Colours are truecolor, with a 256-colour fallback.
+- **Icons:** they're redrawn to the guide's icon rules: an accent outline whose shape names the kind of thing, one bright glyph, and no per-type rainbow colours.
+- **Command menu:** `F2` / `Ctrl+P` open a searchable menu of every action. Rename moves to `r` (in Trash, `r` still restores). `1`–`9` jump to sidebar places, and `Ctrl+O` opens the selected item.
+- **Confirmations:** they name the action ("Delete 3 items?" → Delete / Cancel); the destructive choice is in bright.
+- **App icon:** the guide's file manager icon, shipped in the Arch packages and the portable builds. The portable `install.sh` now also adds a menu entry and the icon.
+
 ## 0.2.0
 - Icon view (the new default) with a shape and colour for each file type. Switch to the details (text) view with `v`, `Ctrl+1` / `Ctrl+2`, the ▦/≡ buttons, the right-click menu or Options → View mode.
 - Fuller right-click menu with **Open terminal here**, in a new terminal window (Konsole, GNOME Terminal, kitty, Alacritty, WezTerm, foot, xterm…) or inside file_killer. Also adds paste into a folder, copy location, view and sort options, with separators between groups.

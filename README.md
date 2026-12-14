@@ -1,20 +1,19 @@
 # file_killer
 
-A terminal file manager written in Rust with [ratatui](https://ratatui.rs) and crossterm.
-You can drive it with the keyboard or the mouse. The default theme is **Crimson** (red on black).
+A terminal file manager written in Rust with [ratatui](https://ratatui.rs) and crossterm, styled to the
+[Entropy_OS style guide](#entropy_os-style). You can drive it with the keyboard or the mouse.
 
 ```
-╭ file_killer ─────────────────────────────────────────────╮╭─────────────╮
-│ ◀  ▶  ▲  │ /home/user/Pictures                           ││  ⚙ Options  │   ← red options button
-╰──────────────────────────────────────────────────────────╯╰─────────────╯
-╭ Places ──────╮╭ Pictures ─────────────── 12 items ╮╭ Preview ─────────╮
-│PLACES        ││  Name ▲          Size Modified    ││  (thumbnail)     │
-│ ⌂ Home       ││  ▸ Holidays/        — 2026-…      ││                  │
-│ ↓ Downloads  ││  ▨ cat.png    1.2 MiB 2026-…      ││ cat.png          │
-│ ✕ Trash      ││                                   ││ Size: 1.2 MiB    │
-│DEVICES       ││                                   ││                  │
-│NETWORK       ││                                   ││                  │   ← shown when SMB is enabled
-│ ⇄ Network    ││                                   ││                  │
+ ◆ file_killer   ◀  ▶  ▲  │  ▦  ≡  │ /home/user/Pictures     F1 help · F2 menu · / filter · v view · q quit  ⚙ Options
+ PLACES                │ ▄▄▄▄          ▛▀▀▀▀▀▀▜▖     ▛▀▀▀▀▀▀▜▖              │ PREVIEW
+ 1 ⌂ Home              │ █  ▀▀▀▀▀█     ▌  ▗▖   ▐      ▌ ▬▬▬▬ ▐              │  (thumbnail)
+ 2 ↓ Downloads         │ █▀▀▀▀▀▀▀█     ▙▟██▙▄▄▟      ▙▄▄▄▄▄▄▟              │
+ 3 ✕ Trash             │  Holidays      cat.png      notes.txt             │ cat.png
+ DEVICES               │                                                    │ Type  Image
+ 4 ▤ Root (/)          │                                                    │
+ 1-9 jump · Tab focus  │                                                    │
+ [12 items] [name ▲] [icons] [41 GiB free]
+ [~/Pictures] / filter · Ctrl+L go to · F2 menu · right-click an item for actions
 ```
 
 ## Install
@@ -35,7 +34,7 @@ The examples below use the x86_64 file names; substitute your architecture.
 **Arch Linux package:**
 
 ```bash
-sudo pacman -U file_killer-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U file_killer-0.3.0-1-x86_64.pkg.tar.zst
 ```
 
 Remove it with `sudo pacman -R file_killer`.
@@ -43,18 +42,18 @@ Remove it with `sudo pacman -R file_killer`.
 **Portable (any x86_64 Linux):**
 
 ```bash
-tar -xzf file_killer-0.2.0-x86_64-linux-portable.tar.gz
-./file_killer-0.2.0-x86_64-linux-portable/file_killer
+tar -xzf file_killer-0.3.0-x86_64-linux-portable.tar.gz
+./file_killer-0.3.0-x86_64-linux-portable/file_killer
 ```
 
-The portable build keeps its settings in `config.toml` next to the binary.
+The portable build keeps its settings in `config.toml` next to the binary. Its `install.sh` copies the program to `~/.local/bin` and adds a menu entry and the app icon (`--no-desktop` skips those).
 
 **From source:** run `cargo build --release`, or on Arch run `makepkg -si` in `packaging/arch/`.
 `scripts/package.sh` rebuilds both downloads into `dist/`.
 
 ## Features
 
-- **Icon view (default)**, like Dolphin: a grid of large icons with a shape and colour for each file type. Types include folders, images, video, audio, archives, PDFs, documents, spreadsheets, presentations, source code, text, programs, disk images, fonts, and links (broken links are marked). Switch to the **details (text) view** with `v`, `Ctrl+1` / `Ctrl+2`, the `▦` / `≡` buttons in the top bar, the right-click menu, or Options → View mode.
+- **Icon view (default)**, like Dolphin: a grid of large icons drawn to the style guide's icon rules. The outline's shape names the kind of thing (folder, page with a folded corner, taped box for archives, drive for disk images), and a glyph inside tells file types apart: text, documents, PDFs, spreadsheets, presentations, code, programs (>_), images, audio, video, fonts, links and broken links. Switch to the **details (text) view** with `v`, `Ctrl+1` / `Ctrl+2`, the `▦` / `≡` buttons in the top bar, the right-click menu, or Options → View mode.
 - **Right-click menu** with the usual actions:
   - open, open with
   - **open terminal here**, in a new terminal window (Konsole, GNOME Terminal, kitty, Alacritty, WezTerm, foot, xterm and others, or `$TERMINAL`) or inside file_killer
@@ -84,10 +83,11 @@ The portable build keeps its settings in `config.toml` next to the binary.
   - show or hide hidden files
   - sort by name, size, date or type (folders first is optional); click a column header to sort by it
 - **Mouse:** click, double-click, right-click context menus, scroll wheel
+- **Command menu:** `F2` or `Ctrl+P` lists every action with its key; type to search.
 - **Options menu:** the red **⚙ Options** button at the top right, or `o` / `F9`:
   - Enable SMB (network shares)
-  - Colour theme: Crimson (default), Ocean, Forest, Amber, Violet, Mono
-  - hidden files, preview panel, thumbnail mode, sorting, confirm-before-trash
+  - Theme: Entropy (red & black), Cobalt, Emerald, Amber, Amethyst, Mono, or System (follows the Entropy_OS desktop). The old names Crimson, Ocean, Forest and Violet still work.
+  - view mode, hidden files, preview panel, thumbnail mode, sorting, confirm-before-trash
 
   Settings are saved to `~/.config/file_killer/config.toml`.
 - **Thumbnails:** when you select an image (png, jpg, gif, bmp, webp, ico, tiff, tga, pnm), the preview panel shows it:
@@ -124,21 +124,37 @@ Press `F1` inside the program for the full list.
 
 | Key | Action |
 | --- | --- |
-| `↑↓` / `jk`, `Enter`, `←` / `h` | move, open, parent folder |
+| `↑↓` / `jk`, `Enter`, `←` / `h` | move, open, parent folder (in the icon view `←→` move sideways) |
 | `Backspace` / `Alt+←`, `Alt+→` | back, forward |
 | `Tab` | switch between sidebar and files |
 | `Space`, `Ctrl+A`, `Esc` | mark, mark all, clear |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | copy / cut / paste |
-| `F2`, `F7`, `Ctrl+N`, `Ctrl+D` | rename, new folder, new file, duplicate |
-| `Del`, `Shift+Del`, `r` | trash, delete permanently, restore (in Trash) |
+| `F2` / `Ctrl+P` | menu of every action |
+| `r`, `F7`, `Ctrl+N`, `Ctrl+D` | rename, new folder, new file, duplicate |
+| `1` … `9` | jump to the numbered place in the sidebar |
+| `Del`, `Shift+Del`, `r` in Trash | trash, delete permanently, restore |
 | `/`, `.`, `s` / `S` | filter, hidden files, sort / reverse |
 | `m` or right-click | context menu |
-| `i`, `e`, `Ctrl+L`, `Ctrl+B` | properties, editor, go to, bookmark |
+| `i`, `e`, `Ctrl+O`, `Ctrl+L`, `Ctrl+B` | properties, editor, open, go to, bookmark |
 | `F4`, `Shift+F4` | shell inside file_killer, terminal window |
 | `v` / `Ctrl+1` / `Ctrl+2` | toggle icon / details view |
-| `←→↑↓` (icon view) | move around the grid |
 | `o` / `F9`, `F3`, `F5` | options, toggle preview, refresh |
-| `q` | quit |
+| `q`, `Ctrl+Q` | quit (`Esc` never quits) |
+
+## Entropy_OS style
+
+file_killer follows the Entropy_OS style guide's rules for applications:
+- **Layout:** the "IRC layout" (A1): top bar, numbered sidebar, dividers, status bar of `[bracketed]` fields, prompt line.
+- **Shape:** square corners, with accent borders on focus (F3, A2).
+- **Colour:** every colour is a role, in truecolor, with a 256-colour fallback when `COLORTERM` isn't `truecolor`/`24bit` (F1, A3).
+- **Themes:** the six standard themes plus System (F2).
+- **Keys:** the standard keys, shown on every screen (A5).
+- **Popups:** square, with an accent border (A6).
+- **Confirmations:** they name the action (F5).
+
+**System theme:** this reads `$XDG_CONFIG_HOME/entropy/palette.toml`, then `/etc/entropy/theme/palette.toml`, then falls back to built-in Entropy (A4). Unknown keys are ignored, and missing ones fall back to Entropy. On `SIGUSR1` the palette is read again, so Entropy_OS Settings can recolour a running file_killer. When the theme is System and `~/.config/entropy/` exists, file_killer adds itself to `themed-apps` there. On Entropy_OS the default theme is System; elsewhere it's Entropy.
+
+**Packaging (A8):** the app icon, `packaging/icons/file_killer.svg`, is the guide's file manager icon (OS10 `system-file-manager`). It's installed as `share/icons/hicolor/scalable/apps/file_killer.svg`, and `file_killer.desktop` points at it.
 
 ## Releasing
 

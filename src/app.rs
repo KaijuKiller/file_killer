@@ -14,7 +14,9 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -184,6 +186,13 @@ pub enum MenuAction {
     CycleSort,
     /// A divider line; not selectable.
     Separator,
+    GoTo,
+    Filter,
+    Options,
+    Themes,
+    Help,
+    Quit,
+    Network,
     Restore,
     EmptyTrash,
     SelectAll,
@@ -196,7 +205,10 @@ pub enum MenuAction {
 pub enum Modal {
     None,
     Input { kind: InputKind, title: String, input: Input },
-    Confirm { title: String, message: String, action: ConfirmAction },
+    /// `title` asks the question, `yes` names the action (F5): "Delete", never "Yes".
+    Confirm { title: String, message: String, yes: String, action: ConfirmAction, sel: usize },
+    /// Command palette (F2 / Ctrl+P): every action, filtered by typing.
+    Palette { input: Input, sel: usize },
     Options { sel: usize },
     Themes { sel: usize, original: usize },
     Creds(CredForm),
@@ -256,6 +268,10 @@ pub const OPTION_COUNT: usize = 11;
 pub struct App {
     pub cfg: Config,
     pub theme_idx: usize,
+    /// The resolved colours of `theme_idx`.
+    pub theme: Theme,
+    /// Set by SIGUSR1: the desktop palette changed (A4).
+    reload: Arc<AtomicBool>,
     pub cwd: PathBuf,
     pub entries: Vec<Entry>,
     /// Indices into `entries` that pass the filter.
@@ -375,12 +391,11 @@ pub const HELP: &[(&str, &str)] = &[
     ("", "Editing"),
     ("Ctrl+C / Ctrl+X / Ctrl+V", "Copy / Cut / Paste"),
     ("Ctrl+D", "Duplicate"),
-    ("F2", "Rename"),
+    ("r (in Trash: restore)", "Rename"),
     ("F7 / F10 / Shift+N", "New folder"),
     ("Ctrl+N", "New file"),
     ("Delete", "Move to trash"),
     ("Shift+Delete", "Delete permanently"),
-    ("r (in Trash)", "Restore from trash"),
     ("m / right click", "Context menu (terminal here, compress, copy location…)"),
     ("", "View"),
     ("v, Ctrl+1 / Ctrl+2, ▦ ☰ buttons", "Icon view / details (text) view"),
@@ -396,6 +411,9 @@ pub const HELP: &[(&str, &str)] = &[
     ("e", "Edit file in $EDITOR"),
     ("o / F9 / ⚙ button", "Options (SMB, themes, thumbnails…)"),
     ("F1 / ?", "This help"),
+    ("F2 / Ctrl+P", "Menu: every action, type to search"),
+    ("1 … 9", "Jump to the numbered place in the sidebar"),
+    ("Ctrl+O", "Open the selected item"),
     ("q / Ctrl+Q", "Quit"),
     ("", "Network (enable SMB in Options)"),
     ("Enter", "Host: log in & list shares · Share: log in & mount"),
@@ -413,6 +431,8 @@ impl App {
             mounts: if cfg.smb_enabled { network::existing_mounts() } else { vec![] },
             cfg,
             theme_idx,
+            theme: Theme::load(theme_idx),
+            reload: register_reload(),
             cwd: PathBuf::from("/"),
             entries: vec![],
             view: vec![],
@@ -455,6 +475,9 @@ impl App {
             icon_rows: 1,
             pending_osc: None,
         };
+        if app.theme_idx == theme::SYSTEM {
+            theme::register_themed_app();
+        }
         app.rebuild_sidebar();
         let start = normalize(&start);
         if let Err(e) = app.load(&start, None) {
@@ -465,7 +488,7 @@ impl App {
     }
 
     pub fn theme(&self) -> Theme {
-        THEMES[self.theme_idx]
+        self.theme
     }
 
     pub fn set_status(&mut self, s: impl Into<String>) {
@@ -477,7 +500,7 @@ impl App {
     }
 
     fn save_cfg(&mut self) {
-        self.cfg.theme = THEMES[self.theme_idx].name.to_string();
+        self.cfg.theme = THEMES[self.theme_idx].0.to_string();
         if let Err(e) = self.cfg.save() {
             self.set_error(format!("could not save settings: {e}"));
         }
@@ -896,6 +919,87 @@ impl App {
         }
     }
 
+    /// Sidebar entries that get the numbers 1…9 (A1).
+    pub fn side_numbered(&self) -> Vec<usize> {
+        (0..self.sidebar.len())
+            .filter(|&i| !matches!(self.sidebar[i], SideItem::Header(_)))
+            .take(9)
+            .collect()
+    }
+
+    fn side_jump(&mut self, n: usize) {
+        if let Some(&i) = self.side_numbered().get(n) {
+            self.side_state.select(Some(i));
+            self.side_activate(i);
+        }
+    }
+
+    /// Everything the command palette offers: (label, key, action),
+    /// filtered so every word of `query` appears in the label.
+    pub fn palette_items(&self, query: &str) -> Vec<(String, &'static str, MenuAction)> {
+        let cwd = self.cwd.clone();
+        let cur = self.current().cloned();
+        let window = terminal_window_available();
+        let mut v: Vec<(String, &'static str, MenuAction)> = Vec::new();
+        let mut add = |l: &str, k: &'static str, a: MenuAction| v.push((l.to_string(), k, a));
+        if cur.is_some() {
+            add("Open", "⏎", MenuAction::Open);
+            add("Open with…", "", MenuAction::OpenWith);
+            add("Edit in $EDITOR", "e", MenuAction::Edit);
+            add("Rename…", "r", MenuAction::Rename);
+            add("Copy", "Ctrl+C", MenuAction::Copy);
+            add("Cut", "Ctrl+X", MenuAction::Cut);
+            add("Duplicate", "Ctrl+D", MenuAction::Duplicate);
+            add("Copy location", "", MenuAction::CopyPath(self.targets()));
+            add("Create symlink…", "", MenuAction::Symlink);
+            add("Compress to .tar.gz", "", MenuAction::Compress { zip: false });
+            if fs_ops::which("zip") {
+                add("Compress to .zip", "", MenuAction::Compress { zip: true });
+            }
+            if cur.as_ref().is_some_and(|e| !e.is_dir && archive_stem(&e.name).is_some()) {
+                add("Extract here", "", MenuAction::Extract);
+            }
+            add("Move to trash", "Del", MenuAction::Trash);
+            add("Delete permanently", "Shift+Del", MenuAction::Delete);
+            if let Some(e) = &cur {
+                add("Properties", "i", MenuAction::Properties(e.path.clone()));
+            }
+        }
+        if !self.clipboard.is_empty() {
+            add("Paste", "Ctrl+V", MenuAction::Paste);
+        }
+        if self.in_trash() {
+            add("Restore from trash", "r", MenuAction::Restore);
+            add("Empty trash", "", MenuAction::EmptyTrash);
+        }
+        add("New folder…", "F7", MenuAction::NewFolder);
+        add("New file…", "Ctrl+N", MenuAction::NewFile);
+        if window {
+            add("Open terminal here", "Shift+F4", MenuAction::Terminal { dir: cwd.clone(), window: true });
+        }
+        add(if window { "Open terminal here (in file_killer)" } else { "Open terminal here" }, "F4", MenuAction::Terminal { dir: cwd.clone(), window: false });
+        add("Select all", "Ctrl+A", MenuAction::SelectAll);
+        add("Filter…", "/", MenuAction::Filter);
+        add("Go to location…", "Ctrl+L", MenuAction::GoTo);
+        add("Toggle icons / details view", "v", MenuAction::ToggleView);
+        add("Sort by next column", "s", MenuAction::CycleSort);
+        add("Show / hide hidden files", "Ctrl+H", MenuAction::ToggleHidden);
+        add("Refresh", "F5", MenuAction::Refresh);
+        add("Add folder to Places", "Ctrl+B", MenuAction::Bookmark(cwd.clone()));
+        add("Folder properties", "", MenuAction::Properties(cwd));
+        add("Network (SMB)", "", MenuAction::Network);
+        add("Options", "o", MenuAction::Options);
+        add("Theme…", "", MenuAction::Themes);
+        add("Help", "F1", MenuAction::Help);
+        add("Quit", "q", MenuAction::Quit);
+        let words: Vec<String> = query.to_lowercase().split_whitespace().map(String::from).collect();
+        v.retain(|(l, _, _)| {
+            let l = l.to_lowercase();
+            words.iter().all(|w| l.contains(w.as_str()))
+        });
+        v
+    }
+
     fn toggle_bookmark(&mut self, p: PathBuf) {
         if let Some(i) = self.cfg.bookmarks.iter().position(|b| b == &p) {
             self.cfg.bookmarks.remove(i);
@@ -913,6 +1017,10 @@ impl App {
     // -----------------------------------------------------------------------
 
     pub fn tick(&mut self) {
+        if self.reload.swap(false, Ordering::Relaxed) && self.theme_idx == theme::SYSTEM {
+            self.theme = Theme::load(theme::SYSTEM);
+            self.set_status("Desktop colours changed — file_killer now matches them");
+        }
         while let Ok(m) = self.job_rx.try_recv() {
             match m {
                 JobMsg::Progress { label, done, total, current } => {
@@ -1186,9 +1294,11 @@ impl App {
         }
         if self.cfg.confirm_trash {
             self.modal = Modal::Confirm {
-                title: "Move to trash".into(),
-                message: format!("Move {} to the trash?", describe(&t)),
+                title: format!("Move {} to the trash?", describe(&t)),
+                message: "You can restore it from Trash later.".into(),
+                yes: "Move to trash".into(),
                 action: ConfirmAction::Trash(t),
+                sel: 0,
             };
         } else {
             self.do_trash(t);
@@ -1207,9 +1317,11 @@ impl App {
             return;
         }
         self.modal = Modal::Confirm {
-            title: "Delete permanently".into(),
-            message: format!("Permanently delete {}?\nThis cannot be undone.", describe(&t)),
+            title: format!("Delete {}?", describe(&t)),
+            message: "This deletes permanently; it can't be undone. Use Del to move to the trash instead.".into(),
+            yes: "Delete".into(),
             action: ConfirmAction::Delete(t),
+            sel: 0,
         };
     }
 
@@ -1531,12 +1643,27 @@ impl App {
                 self.resort();
             }
             MenuAction::Separator => {}
+            MenuAction::GoTo => self.goto_prompt(),
+            MenuAction::Filter => self.filter_prompt(),
+            MenuAction::Options => self.modal = Modal::Options { sel: 0 },
+            MenuAction::Themes => self.modal = Modal::Themes { sel: self.theme_idx, original: self.theme_idx },
+            MenuAction::Help => self.modal = Modal::Help { scroll: 0 },
+            MenuAction::Quit => self.should_quit = true,
+            MenuAction::Network => match self.sidebar.iter().position(|i| matches!(i, SideItem::Network)) {
+                Some(i) => {
+                    self.side_state.select(Some(i));
+                    self.side_activate(i);
+                }
+                None => self.set_error("Network is off — turn on SMB in Options (o), then try again"),
+            },
             MenuAction::Restore => self.restore(),
             MenuAction::EmptyTrash => {
                 self.modal = Modal::Confirm {
-                    title: "Empty trash".into(),
-                    message: "Permanently delete everything in the trash?".into(),
+                    title: "Empty the trash?".into(),
+                    message: "Everything in Trash will be deleted permanently.".into(),
+                    yes: "Empty trash".into(),
                     action: ConfirmAction::EmptyTrash,
+                    sel: 0,
                 }
             }
             MenuAction::SelectAll => self.select_all(),
@@ -1634,6 +1761,7 @@ impl App {
                 self.toggle_bookmark(p);
             }
             KeyCode::Char('l') if ctrl => self.goto_prompt(),
+            KeyCode::Char('o') if ctrl => return self.open_entry(false),
             KeyCode::Char('f') if ctrl => self.filter_prompt(),
             KeyCode::Char('h') if ctrl => self.toggle_hidden(),
             KeyCode::Char('r') if ctrl => self.refresh(),
@@ -1667,7 +1795,6 @@ impl App {
                     self.move_cursor(1);
                 }
             }
-            KeyCode::F(2) => self.rename_prompt(),
             KeyCode::F(4) if shift => return self.open_terminal(self.cwd.clone(), true),
             KeyCode::F(16) => return self.open_terminal(self.cwd.clone(), true),
             KeyCode::F(4) => return self.open_terminal(self.cwd.clone(), false),
@@ -1699,7 +1826,14 @@ impl App {
                 self.cfg.sort_reverse = !self.cfg.sort_reverse;
                 self.resort();
             }
-            KeyCode::Char('r') => self.restore(),
+            // r renames; in Trash it restores instead
+            KeyCode::Char('r') => {
+                if self.in_trash() {
+                    self.restore()
+                } else {
+                    self.rename_prompt()
+                }
+            }
             KeyCode::Esc => {
                 if !self.marked.is_empty() {
                     self.marked.clear();
@@ -1747,6 +1881,18 @@ impl App {
             }
             KeyCode::F(1) | KeyCode::Char('?') => {
                 self.modal = Modal::Help { scroll: 0 };
+                return None;
+            }
+            KeyCode::F(2) => {
+                self.modal = Modal::Palette { input: Input::default(), sel: 0 };
+                return None;
+            }
+            KeyCode::Char('p') if ctrl => {
+                self.modal = Modal::Palette { input: Input::default(), sel: 0 };
+                return None;
+            }
+            KeyCode::Char(c @ '1'..='9') if !ctrl && !alt => {
+                self.side_jump(c as usize - '1' as usize);
                 return None;
             }
             KeyCode::Tab | KeyCode::BackTab => {
@@ -1806,9 +1952,21 @@ impl App {
                 };
                 None
             }
-            Modal::Confirm { title, message, action } => {
-                match k.code {
-                    KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => match action {
+            Modal::Confirm { title, message, yes, action, mut sel } => {
+                let first = yes.chars().next().map(|c| c.to_ascii_lowercase());
+                let go = match k.code {
+                    KeyCode::Left | KeyCode::Right | KeyCode::Tab | KeyCode::BackTab | KeyCode::Char('h') | KeyCode::Char('l') => {
+                        sel = 1 - sel.min(1);
+                        None
+                    }
+                    KeyCode::Enter => Some(sel == 0),
+                    KeyCode::Char('y') | KeyCode::Char('Y') => Some(true),
+                    KeyCode::Char(c) if Some(c.to_ascii_lowercase()) == first => Some(true),
+                    KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Char('c') | KeyCode::Esc | KeyCode::Char('q') => Some(false),
+                    _ => None,
+                };
+                match go {
+                    Some(true) => match action {
                         ConfirmAction::Delete(t) => {
                             fs_ops::spawn_delete(t, self.job_tx.clone());
                             self.start_job("Deleting");
@@ -1820,9 +1978,32 @@ impl App {
                             self.start_job("Emptying trash");
                         }
                     },
-                    KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc | KeyCode::Char('q') => {}
-                    _ => self.modal = Modal::Confirm { title, message, action },
+                    Some(false) => {}
+                    None => self.modal = Modal::Confirm { title, message, yes, action, sel },
                 }
+                None
+            }
+            Modal::Palette { mut input, mut sel } => {
+                let items = self.palette_items(&input.value);
+                match k.code {
+                    KeyCode::Esc => return None,
+                    KeyCode::Up => sel = sel.saturating_sub(1),
+                    KeyCode::Down => sel = (sel + 1).min(items.len().saturating_sub(1)),
+                    KeyCode::PageUp => sel = sel.saturating_sub(10),
+                    KeyCode::PageDown => sel = (sel + 10).min(items.len().saturating_sub(1)),
+                    KeyCode::Enter => {
+                        return match items.into_iter().nth(sel) {
+                            Some((_, _, a)) => self.run_menu(a),
+                            None => None,
+                        };
+                    }
+                    _ => {
+                        if input.handle(k) {
+                            sel = 0;
+                        }
+                    }
+                }
+                self.modal = Modal::Palette { input, sel };
                 None
             }
             Modal::Props { path, lines } => {
@@ -1891,19 +2072,22 @@ impl App {
                     KeyCode::Down | KeyCode::Char('j') => sel = (sel + 1) % THEMES.len(),
                     KeyCode::Enter => {
                         self.theme_idx = sel;
+                self.theme = Theme::load(self.theme_idx);
                         self.save_cfg();
-                        self.set_status(format!("Theme: {}", THEMES[sel].name));
+                        self.set_status(format!("Theme: {} — {}", THEMES[sel].0, THEMES[sel].1));
                         self.modal = Modal::Options { sel: 1 };
                         return None;
                     }
                     KeyCode::Esc | KeyCode::Char('q') => {
                         self.theme_idx = original;
+                self.theme = Theme::load(self.theme_idx);
                         self.modal = Modal::Options { sel: 1 };
                         return None;
                     }
                     _ => {}
                 }
-                self.theme_idx = sel; // live preview
+                self.theme_idx = sel;
+                self.theme = Theme::load(self.theme_idx); // live preview
                 self.modal = Modal::Themes { sel, original };
                 None
             }
@@ -1963,7 +2147,7 @@ impl App {
         let on = |b: bool| if b { "ON".to_string() } else { "OFF".to_string() };
         vec![
             ("Enable SMB (network shares)", on(self.cfg.smb_enabled)),
-            ("Colour theme", format!("{} ▸", THEMES[self.theme_idx].name)),
+            ("Theme", THEMES[self.theme_idx].0.to_string()),
             ("View mode", self.cfg.view_mode.label().to_string()),
             ("Show hidden files", on(self.cfg.show_hidden)),
             ("Preview panel", on(self.cfg.show_preview)),
@@ -2016,6 +2200,7 @@ impl App {
                     self.modal = Modal::Themes { sel: self.theme_idx, original: self.theme_idx };
                 } else {
                     self.theme_idx = (self.theme_idx + THEMES.len() - 1) % THEMES.len();
+                self.theme = Theme::load(self.theme_idx);
                 }
             }
             2 => {
@@ -2416,9 +2601,14 @@ impl App {
                 *sel = i;
                 return self.modal_key(enter);
             }
+            (Modal::Palette { sel, .. }, Some(i)) => {
+                *sel = i;
+                return self.modal_key(enter);
+            }
             (Modal::Themes { sel, .. }, Some(i)) => {
                 *sel = i;
                 self.theme_idx = i;
+                self.theme = Theme::load(self.theme_idx);
                 if dbl {
                     return self.modal_key(enter);
                 }
@@ -2429,17 +2619,26 @@ impl App {
                 return self.modal_key(KeyEvent::new(k, KeyModifiers::NONE));
             }
             (Modal::Message { .. }, _) => self.modal = Modal::None,
-            (Modal::Menu { .. } | Modal::Options { .. } | Modal::Help { .. } | Modal::Props { .. }, None) if !in_modal => {
+            (Modal::Menu { .. } | Modal::Options { .. } | Modal::Help { .. } | Modal::Props { .. } | Modal::Palette { .. }, None) if !in_modal => {
                 self.modal = Modal::None;
             }
             (Modal::Themes { original, .. }, None) if !in_modal => {
                 self.theme_idx = *original;
+                self.theme = Theme::load(self.theme_idx);
                 self.modal = Modal::Options { sel: 1 };
             }
             _ => {}
         }
         None
     }
+}
+
+/// Ask to be told (via a flag) when SIGUSR1 arrives: Settings sends it when
+/// the desktop palette changes (A4).
+fn register_reload() -> Arc<AtomicBool> {
+    let flag = Arc::new(AtomicBool::new(false));
+    let _ = signal_hook::flag::register(signal_hook::consts::SIGUSR1, flag.clone());
+    flag
 }
 
 /// Terminal emulators tried for "Open terminal here", with the arguments that

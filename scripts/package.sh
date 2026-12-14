@@ -46,6 +46,7 @@ build_arch_pkg() { # bin pacman-arch
   local PKG="$WORK/pkg-$ARCH"
   install -Dm755 "$BIN" "$PKG/usr/bin/$NAME"
   install -Dm644 packaging/$NAME.desktop "$PKG/usr/share/applications/$NAME.desktop"
+  install -Dm644 packaging/icons/$NAME.svg "$PKG/usr/share/icons/hicolor/scalable/apps/$NAME.svg"
   install -Dm644 README.md "$PKG/usr/share/doc/$NAME/README.md"
   install -Dm644 LICENSE "$PKG/usr/share/licenses/$NAME/LICENSE"
   install -Dm644 "$WORK/THIRD_PARTY_LICENSES" "$PKG/usr/share/licenses/$NAME/THIRD_PARTY_LICENSES"
@@ -111,10 +112,13 @@ build_portable() { # bin label description
   mkdir -p "$P"
   install -m755 "$BIN" "$P/$NAME"
   install -m644 README.md LICENSE "$WORK/THIRD_PARTY_LICENSES" "$P/"
+  install -m644 packaging/$NAME.desktop packaging/icons/$NAME.svg "$P/"
   # Settings next to the binary make it fully portable (see Config::portable_path).
   cat > "$P/config.toml" <<'EOF'
 # file_killer portable settings. Delete this file to use ~/.config/file_killer instead.
-theme = "Crimson"
+# theme: Entropy, Cobalt, Emerald, Amber, Amethyst, Mono, or System (follows the
+# Entropy_OS desktop). Left unset, it is System on Entropy_OS and Entropy elsewhere.
+# theme = "Entropy"
 view_mode = "Icons"
 smb_enabled = false
 show_hidden = false
@@ -136,17 +140,38 @@ Run it straight from this folder:
 Settings are kept in config.toml in this folder, so the whole folder can live
 on a USB stick. Delete config.toml to use ~/.config/file_killer/config.toml.
 
-Optional: put it on your PATH with
-    ./install.sh            (copies to ~/.local/bin)
+Optional: install it for your user with
+    ./install.sh            (program to ~/.local/bin, plus a menu entry and icon)
+    ./install.sh --no-desktop   (program only)
 EOF
   cat > "$P/install.sh" <<'EOF'
 #!/bin/sh
-# Copies file_killer to ~/.local/bin (or the directory given as $1).
+# Installs file_killer for the current user:
+#   the program to ~/.local/bin (or the directory given as an argument),
+#   a menu entry and the app icon under ~/.local/share (skip with --no-desktop).
 set -e
-DEST="${1:-$HOME/.local/bin}"
+HERE=$(cd "$(dirname "$0")" && pwd)
+DESKTOP=1
+DEST="$HOME/.local/bin"
+for a in "$@"; do
+  case "$a" in
+    --no-desktop) DESKTOP=0 ;;
+    *) DEST="$a" ;;
+  esac
+done
 mkdir -p "$DEST"
-install -m755 "$(dirname "$0")/file_killer" "$DEST/file_killer"
-echo "Installed to $DEST/file_killer"
+install -m755 "$HERE/file_killer" "$DEST/file_killer"
+echo "Installed the program to $DEST/file_killer"
+if [ "$DESKTOP" = 1 ]; then
+  DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+  mkdir -p "$DATA/applications" "$DATA/icons/hicolor/scalable/apps"
+  install -m644 "$HERE/file_killer.svg" "$DATA/icons/hicolor/scalable/apps/file_killer.svg"
+  # point the menu entry at the installed program, so it works even if DEST is not on PATH
+  sed "s|^Exec=file_killer|Exec=$DEST/file_killer|" "$HERE/file_killer.desktop" > "$DATA/applications/file_killer.desktop"
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$DATA/applications" || true
+  command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$DATA/icons/hicolor" 2>/dev/null || true
+  echo "Added the menu entry and icon under $DATA"
+fi
 case ":$PATH:" in *":$DEST:"*) ;; *) echo "Note: $DEST is not in your PATH." ;; esac
 EOF
   chmod 755 "$P/install.sh"

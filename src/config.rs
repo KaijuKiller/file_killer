@@ -106,7 +106,8 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            theme: "Crimson".into(),
+            // Entropy_OS apps follow the desktop; elsewhere Entropy is the default (F2).
+            theme: if crate::theme::on_entropy_os() { "System" } else { "Entropy" }.into(),
             view_mode: ViewMode::Icons,
             smb_enabled: false,
             show_hidden: false,
