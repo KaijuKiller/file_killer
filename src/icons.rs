@@ -1,4 +1,4 @@
-//! File-type detection and the icons drawn for each type: a 7×3 character
+//! File-type detection and the icons drawn for each type: a 10×5-character
 //! picture for the icon view, and a single glyph for the details view.
 
 use crate::fs_ops::Entry;
@@ -14,6 +14,8 @@ pub enum Kind {
     Document,
     Spreadsheet,
     Presentation,
+    /// HTML, XML and other markup.
+    Markup,
     Code,
     Text,
     Executable,
@@ -37,12 +39,14 @@ const ARCHIVE: &[&str] = &[
 const DOCUMENT: &[&str] = &["doc", "docx", "odt", "rtf", "epub", "tex", "pages", "djvu", "mobi"];
 const SPREADSHEET: &[&str] = &["xls", "xlsx", "ods", "csv", "tsv", "numbers"];
 const PRESENTATION: &[&str] = &["ppt", "pptx", "odp", "key"];
+const MARKUP: &[&str] = &["html", "htm", "xhtml", "xml", "xsl", "xslt", "plist", "rss", "atom"];
 const CODE: &[&str] = &[
-    "rs", "py", "c", "h", "cpp", "hpp", "cc", "cxx", "js", "mjs", "ts", "jsx", "tsx", "go", "java", "kt", "rb", "php", "sh",
-    "bash", "zsh", "fish", "lua", "pl", "swift", "cs", "html", "htm", "css", "scss", "json", "toml", "yaml", "yml", "xml",
-    "sql", "vim", "cmake", "mk", "dart", "zig", "nim", "hs", "ex", "exs", "erl", "r", "jl", "scala", "vue", "svelte", "ps1",
-    "bat", "diff", "patch",
+    "rs", "py", "c", "h", "cpp", "hpp", "cc", "cxx", "js", "mjs", "ts", "jsx", "tsx", "go", "java", "kt", "rb", "php",
+    "lua", "pl", "swift", "cs", "css", "scss", "json", "toml", "yaml", "yml", "sql", "vim", "cmake", "mk", "dart", "zig",
+    "nim", "hs", "ex", "exs", "erl", "r", "jl", "scala", "vue", "svelte", "diff", "patch",
 ];
+/// Shell scripts share the program icon (OS10: "executable and scripts (>_)").
+const SCRIPT: &[&str] = &["sh", "bash", "zsh", "fish", "ksh", "csh", "ps1", "bat", "cmd", "command"];
 const TEXT: &[&str] = &["txt", "md", "markdown", "log", "ini", "cfg", "conf", "rst", "nfo", "org", "desktop", "service"];
 const DISK: &[&str] = &["iso", "img", "dmg", "qcow2", "vdi", "vmdk", "vhd", "vhdx"];
 const FONT: &[&str] = &["ttf", "otf", "woff", "woff2", "pfb", "bdf", "pcf"];
@@ -84,6 +88,10 @@ pub fn kind_of(e: &Entry) -> Kind {
         Kind::Spreadsheet
     } else if is(PRESENTATION) {
         Kind::Presentation
+    } else if is(MARKUP) {
+        Kind::Markup
+    } else if is(SCRIPT) {
+        Kind::Executable
     } else if is(CODE) {
         Kind::Code
     } else if is(TEXT) {
@@ -111,6 +119,7 @@ impl Kind {
             Kind::Document => "Document",
             Kind::Spreadsheet => "Spreadsheet",
             Kind::Presentation => "Presentation",
+            Kind::Markup => "Markup (HTML / XML)",
             Kind::Code => "Source code",
             Kind::Text => "Text",
             Kind::Executable => "Program",
@@ -132,6 +141,7 @@ impl Kind {
             Kind::Archive => "▤",
             Kind::Pdf | Kind::Document | Kind::Presentation | Kind::Text => "≡",
             Kind::Spreadsheet => "▦",
+            Kind::Markup => "⁄",
             Kind::Code => "‹",
             Kind::Executable => "›",
             Kind::DiskImage => "◎",
@@ -158,8 +168,8 @@ pub enum Px {
     Detail,
 }
 
-/// One terminal cell of an icon: a half-block character whose upper and
-/// lower halves are two pixels. `fg`/`bg` of None means the tile background.
+/// One terminal cell of an icon: a character drawn in a role colour on the
+/// tile background (`bg` None), or on a second role colour.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ArtCell {
     pub ch: char,
@@ -167,133 +177,93 @@ pub struct ArtCell {
     pub bg: Option<Px>,
 }
 
-/// Icon size: 10×10 pixels = 10 columns × 5 rows of half-block cells.
+/// Icon size in terminal cells.
+#[cfg_attr(not(test), allow(dead_code))]
 pub const ART_W: usize = 10;
 pub const ART_H: usize = 5;
 
-const FOLDER: [&str; 10] = [
-    "..........",
-    "OOOO......",
-    "O..OOOOOOO",
-    "O........O",
-    "OGGGGGGGGO",
-    "O........O",
-    "O........O",
-    "O........O",
-    "OOOOOOOOOO",
-    "..........",
-];
+// Outlines are heavy box-drawing lines (about a quarter of a cell thick).
+// Each picture is ART_H rows of ART_W characters plus a matching row of
+// roles: O outline (accent), G glyph (bright), D detail (fg), space = none.
 
-const PAGE: [&str; 10] = [
-    ".OOOOOO...",
-    ".O....OO..",
-    ".O....OOO.",
-    ".O......O.",
-    ".O......O.",
-    ".O......O.",
-    ".O......O.",
-    ".O......O.",
-    ".OOOOOOOO.",
-    "..........",
-];
+const FOLDER: ([&str; 5], [&str; 5]) = (
+    ["┏━━━┓     ", "┃   ┗━━━━┓", "┣━━━━━━━━┫", "┃        ┃", "┗━━━━━━━━┛"],
+    ["OOOOO     ", "OOOOOOOOOO", "OGGGGGGGGO", "O        O", "OOOOOOOOOO"],
+);
 
-const BOX: [&str; 10] = [
-    "..........",
-    "OOOOOOOOOO",
-    "OOOOGGOOOO",
-    ".O..GG..O.",
-    ".O..GG..O.",
-    ".O......O.",
-    ".O...DD.O.",
-    ".O......O.",
-    ".OOOOOOOO.",
-    "..........",
-];
+/// A page with a folded corner; glyphs go inside (rows 1-3, columns 2-7,
+/// row 1 only up to column 5 because of the fold).
+const PAGE: ([&str; 5], [&str; 5]) = (
+    [" ┏━━━━┓   ", " ┃    ┗━┓ ", " ┃      ┃ ", " ┃      ┃ ", " ┗━━━━━━┛ "],
+    [" OOOOOO   ", " OOOOOOOO ", " O      O ", " O      O ", " OOOOOOOO "],
+);
 
-const DRIVE: [&str; 10] = [
-    "..........",
-    "..........",
-    "OOOOOOOOOO",
-    "O........O",
-    "OOOOOOOOOO",
-    "O........O",
-    "O.DDD..G.O",
-    "O........O",
-    "OOOOOOOOOO",
-    "..........",
-];
+/// A taped box: lid wider than the body, tape in bright, a label in fg.
+const BOX: ([&str; 5], [&str; 5]) = (
+    ["┏━━━━━━━━┓", "┗┳━━━━━━┳┛", " ┃  ▐▌  ┃ ", " ┃  ──  ┃ ", " ┗━━━━━━┛ "],
+    ["OOOOOOOOOO", "OOOOOOOOOO", " O  GG  O ", " O  DD  O ", " OOOOOOOO "],
+);
 
-/// Glyphs drawn inside a page: 6 columns × 5 rows at page column 2, row 3.
-fn page_glyph(kind: Kind) -> [&'static str; 5] {
+/// A drive: a slot, a label line and a light.
+const DRIVE: ([&str; 5], [&str; 5]) = (
+    ["          ", "┏━━━━━━━━┓", "┣━━━━━━━━┫", "┃ ───  ● ┃", "┗━━━━━━━━┛"],
+    ["          ", "OOOOOOOOOO", "OOOOOOOOOO", "O DDD  G O", "OOOOOOOOOO"],
+);
+
+/// Glyphs drawn on a page: (row, column, text, role). Spaces in `text` are skipped.
+fn page_glyph(kind: Kind) -> &'static [(usize, usize, &'static str, char)] {
     match kind {
-        Kind::Executable => [".G....", "..G...", ".G.GG.", "......", "......"],
-        Kind::Code => [".G..G.", "G....G", ".G..G.", "......", "......"],
-        Kind::Image => ["....G.", "......", "..G...", ".GGG.G", "GGGGGG"],
-        Kind::Audio => ["..GGGG", "..G..G", "..G..G", ".GG.GG", ".GG.GG"],
-        Kind::Video => ["..G...", "..GG..", "..GGG.", "..GG..", "..G..."],
-        Kind::Pdf => [".GGG..", "......", ".DDDD.", "......", ".DDDD."],
-        Kind::Document => [".GGGG.", "......", ".DDDD.", "......", ".DDD.."],
-        Kind::Spreadsheet => [".GGGG.", ".D..D.", ".DDDD.", ".D..D.", ".DDDD."],
-        Kind::Presentation => [".GGGG.", ".G..G.", ".GGGG.", "...D..", "..DDD."],
-        Kind::Font => ["..GG..", ".G..G.", ".GGGG.", ".G..G.", ".G..G."],
-        Kind::Symlink => ["......", ".G....", ".G..G.", ".GGGGG", "....G."],
-        Kind::BrokenLink => [".G..G.", "..GG..", "..GG..", ".G..G.", "......"],
-        Kind::Unknown => ["..GG..", "....G.", "...G..", "......", "...G.."],
+        Kind::Executable => &[(1, 3, "▄", 'G'), (2, 3, "▄▀", 'G'), (3, 5, "▀▀", 'G')],
+        Kind::Markup => &[(2, 2, "▄▀", 'G'), (2, 6, "▀▄", 'G'), (3, 3, "▀", 'G'), (3, 6, "▀", 'G'), (2, 5, "╱", 'D'), (3, 4, "╱", 'D')],
+        Kind::Code => &[(2, 2, "▄▀", 'G'), (2, 6, "▀▄", 'G'), (3, 3, "▀", 'G'), (3, 6, "▀", 'G')],
+        Kind::Image => &[(2, 6, "●", 'G'), (3, 2, "▂▅▇▅▃▂", 'G')],
+        Kind::Audio => &[(1, 4, "▄▄", 'G'), (2, 4, "█▀", 'G'), (3, 3, "██", 'G')],
+        Kind::Video => &[(1, 4, "▄", 'G'), (2, 4, "██", 'G'), (3, 4, "▀", 'G')],
+        Kind::Unknown => &[(1, 3, "▄▄▄", 'G'), (2, 4, "▄▀", 'G'), (3, 4, "▄", 'G')],
+        Kind::Pdf => &[(1, 2, "▄▄", 'G'), (2, 2, "██", 'G'), (2, 5, "──", 'D'), (3, 2, "─────", 'D')],
+        Kind::Document => &[(1, 2, "▀▀▀", 'G'), (2, 2, "─────", 'D'), (3, 2, "────", 'D')],
+        Kind::Spreadsheet => &[(1, 2, "▄▄▄▄", 'G'), (2, 2, "┼─┼─┼", 'D'), (3, 2, "┼─┼─┼", 'D')],
+        Kind::Presentation => &[(1, 2, "▄▄▄▄", 'G'), (2, 2, "▀▀▀▀", 'G'), (3, 3, "╱╲", 'D')],
+        Kind::Font => &[(1, 3, "▄▀▄", 'G'), (2, 3, "█▀█", 'G'), (3, 3, "▀ ▀", 'G')],
+        Kind::Symlink => &[(2, 2, "█  ▄", 'G'), (3, 2, "▀▀▀█▀", 'G')],
+        Kind::BrokenLink => &[(2, 3, "▀▄▀", 'G'), (3, 3, "▄▀▄", 'G')],
         // text and anything else page-shaped: lines of text
-        _ => ["......", ".DDDD.", "......", ".DDDD.", ".DDD.."],
+        _ => &[(1, 2, "───", 'D'), (2, 2, "─────", 'D'), (3, 2, "────", 'D')],
     }
 }
 
-fn bitmap(kind: Kind) -> [[Option<Px>; ART_W]; 10] {
-    let base: [&str; 10] = match kind {
+fn role(c: char) -> Option<Px> {
+    match c {
+        'O' => Some(Px::Outline),
+        'G' => Some(Px::Glyph),
+        'D' => Some(Px::Detail),
+        _ => None,
+    }
+}
+
+/// The icon-view picture for a kind of item, as rows of cells.
+pub fn art(kind: Kind) -> Vec<Vec<ArtCell>> {
+    let (chars, roles) = match kind {
         Kind::Folder => FOLDER,
         Kind::Archive => BOX,
         Kind::DiskImage => DRIVE,
         _ => PAGE,
     };
-    let px = |c: u8| match c {
-        b'O' => Some(Px::Outline),
-        b'G' => Some(Px::Glyph),
-        b'D' => Some(Px::Detail),
-        _ => None,
-    };
-    let mut m = [[None; ART_W]; 10];
-    for (y, row) in base.iter().enumerate() {
-        for (x, c) in row.bytes().enumerate() {
-            m[y][x] = px(c);
-        }
-    }
+    let mut grid: Vec<Vec<ArtCell>> = chars
+        .iter()
+        .zip(roles.iter())
+        .map(|(c, r)| c.chars().zip(r.chars()).map(|(ch, rc)| ArtCell { ch, fg: role(rc), bg: None }).collect())
+        .collect();
     if !matches!(kind, Kind::Folder | Kind::Archive | Kind::DiskImage) {
-        for (dy, row) in page_glyph(kind).iter().enumerate() {
-            for (dx, c) in row.bytes().enumerate() {
-                if let Some(p) = px(c) {
-                    m[3 + dy][2 + dx] = Some(p);
+        for &(row, col, text, rc) in page_glyph(kind) {
+            for (i, ch) in text.chars().enumerate() {
+                if ch != ' ' {
+                    grid[row][col + i] = ArtCell { ch, fg: role(rc), bg: None };
                 }
             }
         }
     }
-    m
-}
-
-/// The icon-view picture for a kind of item, as rows of cells.
-pub fn art(kind: Kind) -> Vec<Vec<ArtCell>> {
-    let m = bitmap(kind);
-    (0..ART_H)
-        .map(|r| {
-            (0..ART_W)
-                .map(|x| {
-                    let (top, bot) = (m[2 * r][x], m[2 * r + 1][x]);
-                    match (top, bot) {
-                        (None, None) => ArtCell { ch: ' ', fg: None, bg: None },
-                        (Some(a), None) => ArtCell { ch: '▀', fg: Some(a), bg: None },
-                        (None, Some(b)) => ArtCell { ch: '▄', fg: Some(b), bg: None },
-                        (Some(a), Some(b)) if a == b => ArtCell { ch: '█', fg: Some(a), bg: None },
-                        (Some(a), Some(b)) => ArtCell { ch: '▀', fg: Some(a), bg: Some(b) },
-                    }
-                })
-                .collect()
-        })
-        .collect()
+    grid
 }
 
 #[cfg(test)]
@@ -339,13 +309,39 @@ mod tests {
     fn kinds_look_different() {
         let kinds = [
             Kind::Folder, Kind::Image, Kind::Video, Kind::Audio, Kind::Archive, Kind::Pdf, Kind::Document,
-            Kind::Spreadsheet, Kind::Presentation, Kind::Code, Kind::Text, Kind::Executable, Kind::DiskImage,
-            Kind::Font, Kind::Symlink, Kind::BrokenLink, Kind::Unknown,
+            Kind::Spreadsheet, Kind::Presentation, Kind::Markup, Kind::Code, Kind::Text, Kind::Executable,
+            Kind::DiskImage, Kind::Font, Kind::Symlink, Kind::BrokenLink, Kind::Unknown,
         ];
         for (i, a) in kinds.iter().enumerate() {
             for b in &kinds[i + 1..] {
-                assert_ne!(bitmap(*a), bitmap(*b), "{a:?} and {b:?} share a picture");
+                assert_ne!(art(*a), art(*b), "{a:?} and {b:?} share a picture");
             }
         }
+    }
+
+    #[test]
+    fn glyphs_stay_inside_the_page() {
+        // Every glyph cell lands on a blank interior cell of the page outline.
+        let (chars, _) = PAGE;
+        let page: Vec<Vec<char>> = chars.iter().map(|r| r.chars().collect()).collect();
+        for kind in [
+            Kind::Executable, Kind::Markup, Kind::Code, Kind::Image, Kind::Audio, Kind::Video, Kind::Unknown, Kind::Pdf,
+            Kind::Document, Kind::Spreadsheet, Kind::Presentation, Kind::Font, Kind::Symlink, Kind::BrokenLink, Kind::Text,
+        ] {
+            for &(row, col, text, _) in page_glyph(kind) {
+                for (i, ch) in text.chars().enumerate() {
+                    if ch != ' ' {
+                        assert_eq!(page[row][col + i], ' ', "{kind:?} draws over the outline at {row},{}", col + i);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn scripts_and_markup() {
+        assert_eq!(kind_of(&entry("build.sh", false)), Kind::Executable);
+        assert_eq!(kind_of(&entry("index.html", false)), Kind::Markup);
+        assert_eq!(kind_of(&entry("main.rs", false)), Kind::Code);
     }
 }

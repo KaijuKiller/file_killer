@@ -9,6 +9,8 @@ The release workflow copies the section for the version being released into the 
   - **Popups:** surface backgrounds and an accent border, with the title in the border, an accent-filled selected row and a key hint line.
 - **Themes:** they're now the guide's six (Entropy, Cobalt, Emerald, Amber, Amethyst, Mono) plus System. System reads the Entropy_OS desktop palette and recolours when it receives SIGUSR1. Crimson, Ocean, Forest and Violet still work as aliases. Colours are truecolor, with a 256-colour fallback.
 - **Icons:** they're redrawn to the guide's icon rules: an accent outline whose shape names the kind of thing, one bright glyph, and no per-type rainbow colours.
+  - The outlines are heavy box-drawing lines (about a quarter of a cell thick), and the symbols are mid-size so music, video, unknown and program files are easy to tell apart.
+  - HTML/XML get `</>`, other code gets `< >`, and shell scripts now use the program icon `>_`.
 - **Command menu:** `F2` / `Ctrl+P` open a searchable menu of every action. Rename moves to `r` (in Trash, `r` still restores). `1`–`9` jump to sidebar places, and `Ctrl+O` opens the selected item.
 - **Confirmations:** they name the action ("Delete 3 items?" → Delete / Cancel); the destructive choice is in bright.
 - **App icon:** the guide's file manager icon, shipped in the Arch packages and the portable builds. The portable `install.sh` now also adds a menu entry and the icon.

@@ -53,7 +53,7 @@ The portable build keeps its settings in `config.toml` next to the binary. Its `
 
 ## Features
 
-- **Icon view (default)**, like Dolphin: a grid of large icons drawn to the style guide's icon rules. The outline's shape names the kind of thing (folder, page with a folded corner, taped box for archives, drive for disk images), and a glyph inside tells file types apart: text, documents, PDFs, spreadsheets, presentations, code, programs (>_), images, audio, video, fonts, links and broken links. Switch to the **details (text) view** with `v`, `Ctrl+1` / `Ctrl+2`, the `▦` / `≡` buttons in the top bar, the right-click menu, or Options → View mode.
+- **Icon view (default)**, like Dolphin: a grid of large icons drawn to the style guide's icon rules. The outline is drawn in heavy box lines, and its shape names the kind of thing (folder, page with a folded corner, taped box for archives, drive for disk images). A symbol inside tells file types apart: text, documents, PDFs, spreadsheets, presentations, HTML/XML (`</>`), code (`< >`), programs and shell scripts (`>_`), images, audio, video, fonts, links and broken links. Switch to the **details (text) view** with `v`, `Ctrl+1` / `Ctrl+2`, the `▦` / `≡` buttons in the top bar, the right-click menu, or Options → View mode.
 - **Right-click menu** with the usual actions:
   - open, open with
   - **open terminal here**, in a new terminal window (Konsole, GNOME Terminal, kitty, Alacritty, WezTerm, foot, xterm and others, or `$TERMINAL`) or inside file_killer
