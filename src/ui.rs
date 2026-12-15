@@ -170,12 +170,20 @@ fn draw_topbar(f: &mut Frame, app: &mut App, area: Rect) {
     app.layout.fwd_btn = push(&mut spans, &mut x, " ▶ ".into(), btn);
     app.layout.up_btn = push(&mut spans, &mut x, " ▲ ".into(), btn);
     push(&mut spans, &mut x, " │ ".into(), sep);
-    let icons_on = app.cfg.view_mode == ViewMode::Icons;
-    app.layout.icons_btn = push(&mut spans, &mut x, " ▦ ".into(), if icons_on { on } else { btn });
-    app.layout.details_btn = push(&mut spans, &mut x, " ≡ ".into(), if icons_on { btn } else { on });
-    push(&mut spans, &mut x, " │ ".into(), sep);
 
-    let avail = inner.width.saturating_sub(x - inner.x) as usize;
+    // view buttons at the right end of the bar, beside Options (as in Dolphin)
+    let icons_on = app.cfg.view_mode == ViewMode::Icons;
+    let view_w: u16 = 3 + 3 + 3; // " │ " + " ▦ " + " ≡ "
+    let vx = inner.x + inner.width.saturating_sub(view_w);
+    app.layout.icons_btn = Rect::new(vx + 3, y, 3, 1);
+    app.layout.details_btn = Rect::new(vx + 6, y, 3, 1);
+    let view_spans = vec![
+        Span::styled(" │ ", sep),
+        Span::styled(" ▦ ", if icons_on { on } else { btn }),
+        Span::styled(" ≡ ", if icons_on { btn } else { on }),
+    ];
+
+    let avail = inner.width.saturating_sub(x - inner.x + view_w + 1) as usize;
     app.layout.crumbs.clear();
     if app.main_view == MainView::Network {
         push(&mut spans, &mut x, fit("Network · SMB shares", avail), base.fg(t.accent).add_modifier(Modifier::BOLD));
@@ -206,6 +214,16 @@ fn draw_topbar(f: &mut Frame, app: &mut App, area: Rect) {
         }
     }
     f.render_widget(Paragraph::new(Line::from(spans)).style(base), inner);
+    f.render_widget(Paragraph::new(Line::from(view_spans)).style(base), Rect::new(vx, y, view_w.min(inner.width), 1));
+
+    // Stretch the highlighted view button from the box's top border line to its
+    // bottom one with half blocks, so it fills the bar's height instead of
+    // floating between the border lines.
+    let active = if icons_on { app.layout.icons_btn } else { app.layout.details_btn };
+    let cap = Style::default().fg(t.accent).bg(t.bg);
+    for (row, ch) in [(parts[0].y, "▄"), (parts[0].y + parts[0].height.saturating_sub(1), "▀")] {
+        f.render_widget(Paragraph::new(Span::styled(ch.repeat(active.width as usize), cap)), Rect::new(active.x, row, active.width, 1));
+    }
 
     // the red options button with a cog, always red whatever the theme
     let b = parts[1];

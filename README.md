@@ -5,7 +5,7 @@ A terminal file manager written in Rust with [ratatui](https://ratatui.rs) and c
 
 ```
 ┌ ◆ file_killer ──────────────────────────────────────────────┐┌─────────────┐
-│ ◀  ▶  ▲  │  ▦  ≡  │ /home/user/Pictures                      ││  ⚙ Options  │   ← red options button
+│ ◀  ▶  ▲  │ /home/user/Pictures                    │  ▦  ≡  ││  ⚙ Options  │   ← red options button
 └─────────────────────────────────────────────────────────────┘└─────────────┘
 ┌ PLACES ──────┐┌ PICTURES ─────────────── 12 items ┐┌ PREVIEW ─────────┐
 │ ⌂ Home       ││  ┏━━━┓      ┏━━━━┓                ││  (thumbnail)     │
