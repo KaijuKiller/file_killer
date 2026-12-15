@@ -141,7 +141,7 @@ impl Kind {
             Kind::Archive => "▤",
             Kind::Pdf | Kind::Document | Kind::Presentation | Kind::Text => "≡",
             Kind::Spreadsheet => "▦",
-            Kind::Markup => "⁄",
+            Kind::Markup => "<",
             Kind::Code => "‹",
             Kind::Executable => "›",
             Kind::DiskImage => "◎",

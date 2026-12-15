@@ -1,9 +1,10 @@
-//! Drawing, following the Entropy_OS style guide.
+//! Drawing.
 //!
-//! Layout family: the guide's "IRC layout" (A1). It has a one-line top bar,
-//! a numbered sidebar, the main area, a status bar of [bracketed] fields and
-//! a prompt line. Square corners everywhere (F3, A2); every colour is a theme
-//! role (F1); popups as in A6.
+//! Layout: a boxed top bar (navigation, view buttons, path) with the red
+//! Options button beside it; boxed Places, folder and Preview panels whose
+//! titles use the sidebar headings' style; a status line and a key-hint line.
+//! Colours come from the Entropy_OS theme roles (F1), corners are square (F3)
+//! and popups follow A6.
 
 use crate::app::{App, CredTarget, Focus, InputKind, MainView, MenuAction, Modal, NetRow, PreviewInfo, SideItem, HELP};
 use crate::config::{SortKey, ViewMode};
@@ -60,25 +61,6 @@ fn fit(s: &str, max: usize) -> String {
     out
 }
 
-/// Like `fit`, but keeps the end of `s` (for paths: the folder you are in).
-fn fit_end(s: &str, max: usize) -> String {
-    if UnicodeWidthStr::width(s) <= max {
-        return s.to_string();
-    }
-    let mut tail: Vec<char> = Vec::new();
-    let mut used = 1;
-    for c in s.chars().rev() {
-        let cw = c.width().unwrap_or(0);
-        if used + cw > max {
-            break;
-        }
-        used += cw;
-        tail.push(c);
-    }
-    tail.reverse();
-    format!("…{}", tail.into_iter().collect::<String>())
-}
-
 fn tilde(p: &Path) -> String {
     if let Some(home) = dirs::home_dir() {
         if p == home {
@@ -101,7 +83,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     app.layout.cursor_rect = Rect::default();
     f.render_widget(Block::default().style(Style::default().bg(t.bg).fg(t.fg)), area);
 
-    let rows = Layout::vertical([Constraint::Length(1), Constraint::Min(3), Constraint::Length(1), Constraint::Length(1)]).split(area);
+    let rows = Layout::vertical([Constraint::Length(3), Constraint::Min(3), Constraint::Length(1), Constraint::Length(1)]).split(area);
     draw_topbar(f, app, rows[0]);
 
     let body = rows[1];
@@ -110,19 +92,16 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let mut cons = Vec::new();
     if side_w > 0 {
         cons.push(Constraint::Length(side_w));
-        cons.push(Constraint::Length(1));
     }
     cons.push(Constraint::Min(30));
     if show_preview {
-        cons.push(Constraint::Length(1));
         cons.push(Constraint::Percentage(32));
     }
     let cols = Layout::horizontal(cons).split(body);
     let mut i = 0;
     if side_w > 0 {
         draw_sidebar(f, app, cols[0]);
-        divider(f, &t, cols[1]);
-        i = 2;
+        i = 1;
     } else {
         app.layout.sidebar = Rect::default();
     }
@@ -132,8 +111,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         MainView::Network => draw_network(f, app, main),
     }
     if show_preview {
-        divider(f, &t, cols[i + 1]);
-        draw_preview(f, app, cols[i + 2]);
+        draw_preview(f, app, cols[i + 1]);
     } else {
         app.layout.preview = Rect::default();
     }
@@ -146,12 +124,19 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
 }
 
-/// One vertical line in `border` between areas (A1).
-fn divider(f: &mut Frame, t: &Theme, area: Rect) {
-    f.render_widget(
-        Block::default().borders(Borders::LEFT).border_style(Style::default().fg(t.border)).style(Style::default().bg(t.bg)),
-        area,
-    );
+/// A titled box: square border (accent when focused) with the title in the
+/// same style as the sidebar's section headings (accent, bold, capitals).
+fn panel(f: &mut Frame, t: &Theme, title: &str, right: Option<String>, focused: bool, area: Rect) -> Rect {
+    let mut blk = Block::bordered()
+        .border_style(Style::default().fg(if focused { t.accent } else { t.border }))
+        .title(Span::styled(format!(" {} ", title.to_uppercase()), Style::default().fg(t.accent).add_modifier(Modifier::BOLD)))
+        .style(Style::default().bg(t.bg).fg(t.fg));
+    if let Some(r) = right {
+        blk = blk.title(Line::from(Span::styled(format!(" {r} "), Style::default().fg(t.dim))).right_aligned());
+    }
+    let inner = blk.inner(area);
+    f.render_widget(blk, area);
+    inner
 }
 
 // ---------------------------------------------------------------------------
@@ -160,9 +145,16 @@ fn divider(f: &mut Frame, t: &Theme, area: Rect) {
 
 fn draw_topbar(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
-    let bar = Style::default().bg(t.bar).fg(t.fg);
-    f.render_widget(Block::default().style(bar), area);
-    let (y, mut x) = (area.y, area.x);
+    let parts = Layout::horizontal([Constraint::Min(20), Constraint::Length(15)]).split(area);
+    let base = Style::default().bg(t.bg).fg(t.fg);
+    let blk = Block::bordered()
+        .border_style(Style::default().fg(t.border))
+        .title(Span::styled(" ◆ file_killer ", Style::default().fg(t.accent).add_modifier(Modifier::BOLD)))
+        .style(base);
+    let inner = blk.inner(parts[0]);
+    f.render_widget(blk, parts[0]);
+
+    let (y, mut x) = (inner.y, inner.x);
     let mut spans: Vec<Span> = Vec::new();
     let push = |spans: &mut Vec<Span<'static>>, x: &mut u16, s: String, st: Style| -> Rect {
         let width = w(&s);
@@ -171,33 +163,22 @@ fn draw_topbar(f: &mut Frame, app: &mut App, area: Rect) {
         spans.push(Span::styled(s, st));
         r
     };
-    let badge = Style::default().bg(t.accent).fg(t.on_accent).add_modifier(Modifier::BOLD);
-    let btn = bar.add_modifier(Modifier::BOLD);
-    let sep = bar.fg(t.dim);
-    push(&mut spans, &mut x, " ◆ file_killer ".into(), badge);
-    push(&mut spans, &mut x, " ".into(), bar);
+    let btn = base.add_modifier(Modifier::BOLD);
+    let on = Style::default().bg(t.accent).fg(t.on_accent).add_modifier(Modifier::BOLD);
+    let sep = base.fg(t.border);
     app.layout.back_btn = push(&mut spans, &mut x, " ◀ ".into(), btn);
     app.layout.fwd_btn = push(&mut spans, &mut x, " ▶ ".into(), btn);
     app.layout.up_btn = push(&mut spans, &mut x, " ▲ ".into(), btn);
     push(&mut spans, &mut x, " │ ".into(), sep);
     let icons_on = app.cfg.view_mode == ViewMode::Icons;
-    app.layout.icons_btn = push(&mut spans, &mut x, " ▦ ".into(), if icons_on { badge } else { btn });
-    app.layout.details_btn = push(&mut spans, &mut x, " ≡ ".into(), if icons_on { btn } else { badge });
+    app.layout.icons_btn = push(&mut spans, &mut x, " ▦ ".into(), if icons_on { on } else { btn });
+    app.layout.details_btn = push(&mut spans, &mut x, " ≡ ".into(), if icons_on { btn } else { on });
     push(&mut spans, &mut x, " │ ".into(), sep);
 
-    // right side: key hints (dropped when space is short), then the red Options button
-    let opt_label = if matches!(app.modal, Modal::Options { .. } | Modal::Themes { .. }) { " ⚙ Options ▾ " } else { " ⚙ Options " };
-    let hints: &[(&str, &str)] = &[("F1", "help"), ("F2", "menu"), ("/", "filter"), ("v", "view"), ("q", "quit")];
-    let hint_w: u16 = hints.iter().map(|(k, a)| w(k) + 1 + w(a)).sum::<u16>() + 3 * (hints.len() as u16 - 1) + 2;
-    let opt_w = w(opt_label);
-    let left_used = x - area.x;
-    let room = area.width.saturating_sub(left_used + opt_w);
-    let show_hints = room >= hint_w + 16;
-    let crumb_room = room.saturating_sub(if show_hints { hint_w } else { 0 }).saturating_sub(1) as usize;
-
+    let avail = inner.width.saturating_sub(x - inner.x) as usize;
     app.layout.crumbs.clear();
     if app.main_view == MainView::Network {
-        push(&mut spans, &mut x, fit("Network · SMB shares", crumb_room), bar.add_modifier(Modifier::BOLD));
+        push(&mut spans, &mut x, fit("Network · SMB shares", avail), base.fg(t.accent).add_modifier(Modifier::BOLD));
     } else {
         let mut crumbs: Vec<(String, PathBuf)> = vec![("/".into(), PathBuf::from("/"))];
         let mut acc = PathBuf::from("/");
@@ -207,45 +188,34 @@ fn draw_topbar(f: &mut Frame, app: &mut App, area: Rect) {
         }
         let width = |cs: &[(String, PathBuf)]| cs.iter().map(|(n, _)| w(n) as usize + 1).sum::<usize>();
         let mut first = 0;
-        while first + 1 < crumbs.len() && width(&crumbs[first..]) + 2 > crumb_room {
+        while first + 1 < crumbs.len() && width(&crumbs[first..]) + 2 > avail {
             first += 1;
         }
         if first > 0 {
-            push(&mut spans, &mut x, "…/".into(), bar.fg(t.dim));
+            push(&mut spans, &mut x, "… ".into(), base.fg(t.dim));
         }
         let last = crumbs.len() - 1;
         for (i, (name, path)) in crumbs.iter().enumerate().skip(first) {
-            let name = fit(name, crumb_room.saturating_sub(2).max(4));
-            let st = if i == last { bar.add_modifier(Modifier::BOLD) } else { bar.fg(t.dim) };
+            let name = fit(name, avail.saturating_sub(2).max(4));
+            let st = if i == last { base.fg(t.accent).add_modifier(Modifier::BOLD) } else { base };
             let r = push(&mut spans, &mut x, name, st);
             app.layout.crumbs.push((r, path.clone()));
             if i != last && i != 0 {
-                push(&mut spans, &mut x, "/".into(), bar.fg(t.dim));
+                push(&mut spans, &mut x, "/".into(), base.fg(t.dim));
             }
         }
     }
+    f.render_widget(Paragraph::new(Line::from(spans)).style(base), inner);
 
-    let mut right: Vec<Span> = Vec::new();
-    let mut right_w = opt_w;
-    if show_hints {
-        right.push(Span::styled(" ", bar));
-        for (i, (k, a)) in hints.iter().enumerate() {
-            if i > 0 {
-                right.push(Span::styled(" · ", bar.fg(t.dim)));
-            }
-            right.push(Span::styled(k.to_string(), bar.add_modifier(Modifier::BOLD)));
-            right.push(Span::styled(format!(" {a}"), bar.fg(t.dim)));
-        }
-        right.push(Span::styled(" ", bar));
-        right_w += hint_w;
-    }
-    let gap = area.width.saturating_sub(x - area.x + right_w);
-    spans.push(Span::styled(" ".repeat(gap as usize), bar));
-    spans.extend(right);
-    let ox = area.x + area.width.saturating_sub(opt_w);
-    spans.push(Span::styled(opt_label, Style::default().bg(t.options).fg(t.on_options).add_modifier(Modifier::BOLD)));
-    app.layout.options_btn = Rect::new(ox, y, opt_w, 1);
-    f.render_widget(Paragraph::new(Line::from(spans)).style(bar), area);
+    // the red options button with a cog, always red whatever the theme
+    let b = parts[1];
+    let bstyle = Style::default().bg(t.options).fg(t.on_options).add_modifier(Modifier::BOLD);
+    let label = if matches!(app.modal, Modal::Options { .. } | Modal::Themes { .. }) { "⚙ Options ▾" } else { "⚙ Options" };
+    f.render_widget(
+        Paragraph::new(label).alignment(Alignment::Center).block(Block::bordered().border_style(bstyle).style(bstyle)),
+        b,
+    );
+    app.layout.options_btn = b;
 }
 
 // ---------------------------------------------------------------------------
@@ -255,11 +225,9 @@ fn draw_topbar(f: &mut Frame, app: &mut App, area: Rect) {
 fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
     let focused = app.focus == Focus::Sidebar;
-    let parts = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).split(area);
-    let list_area = parts[0];
+    let list_area = panel(f, &t, "Places", None, focused, area);
     app.layout.sidebar = list_area;
     let width = list_area.width as usize;
-    let numbered = app.side_numbered();
     let cursor = app.side_state.selected();
     let trash = fs_ops::trash_files_dir();
     let base = Style::default().bg(t.bg).fg(t.fg);
@@ -289,9 +257,8 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
                 (_, Some(p)) => app.main_view == MainView::Files && &app.cwd == p,
                 _ => false,
             };
-            let num = numbered.iter().position(|&n| n == i).map(|n| format!("{}", n + 1)).unwrap_or_else(|| " ".into());
-            let text = fit(&format!(" {icon} {label}"), width.saturating_sub(3 + w(&extra) as usize));
-            let pad = width.saturating_sub(2 + w(&text) as usize + w(&extra) as usize);
+            let text = fit(&format!(" {icon} {label}"), width.saturating_sub(1 + w(&extra) as usize));
+            let pad = width.saturating_sub(w(&text) as usize + w(&extra) as usize);
             let is_cursor = focused && cursor == Some(i);
             let row = if active {
                 // the active entry is a full-width accent row (A1)
@@ -301,10 +268,8 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
             } else {
                 base
             };
-            let num_st = if active { row } else { row.fg(t.mid) };
             let extra_st = if active { row } else { row.fg(t.muted) };
             ListItem::new(Line::from(vec![
-                Span::styled(format!(" {num}"), num_st),
                 Span::styled(text, row),
                 Span::styled(extra, extra_st),
                 Span::styled(" ".repeat(pad), row),
@@ -312,13 +277,12 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
             .style(row)
         })
         .collect();
-    let mut st = ListState::default().with_offset(app.side_state.offset());
+    // the box title already says PLACES, so the list starts below that heading
+    let skip = usize::from(matches!(app.sidebar.first(), Some(SideItem::Header(_))));
+    let mut st = ListState::default().with_offset(app.side_state.offset().max(skip));
     st.select(cursor);
     f.render_stateful_widget(List::new(items).style(base), list_area, &mut st);
-    *app.side_state.offset_mut() = st.offset();
-
-    let hint = if width >= 22 { " 1-9 jump · Tab focus" } else { " 1-9 · Tab" };
-    f.render_widget(Paragraph::new(Span::styled(fit(hint, width), base.fg(t.mid))), parts[1]);
+    *app.side_state.offset_mut() = st.offset().max(skip);
 }
 
 // ---------------------------------------------------------------------------
@@ -327,6 +291,16 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
 
 fn draw_files(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
+    let title = if app.in_trash() {
+        "Trash".to_string()
+    } else {
+        app.cwd.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "/".into())
+    };
+    let mut count = format!("{} items", app.view.len());
+    if !app.marked.is_empty() {
+        count = format!("{} marked · {count}", app.marked.len());
+    }
+    let area = panel(f, &t, &title, Some(count), app.focus == Focus::Main, area);
     app.layout.main = area;
     if app.view.is_empty() {
         let msg = if !app.filter.is_empty() {
@@ -646,12 +620,7 @@ fn draw_icons(f: &mut Frame, app: &mut App, area: Rect) {
 fn draw_network(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
     let focused = app.focus == Focus::Main;
-    let parts = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).split(area);
-    f.render_widget(
-        Paragraph::new(Span::styled(" NETWORK · SMB SHARES", Style::default().bg(t.bg).fg(t.accent).add_modifier(Modifier::BOLD))),
-        parts[0],
-    );
-    let list_area = parts[1];
+    let list_area = panel(f, &t, "Network · SMB shares", None, focused, area);
     app.layout.main = list_area;
     let rows = app.net_rows();
     let max = rows.len().saturating_sub(1);
@@ -717,10 +686,6 @@ fn draw_network(f: &mut Frame, app: &mut App, area: Rect) {
 // preview panel
 // ---------------------------------------------------------------------------
 
-fn section(t: &Theme, s: &str) -> Line<'static> {
-    Line::styled(format!(" {}", s.to_uppercase()), Style::default().fg(t.accent).add_modifier(Modifier::BOLD))
-}
-
 fn kv(t: &Theme, k: &str, v: String) -> Line<'static> {
     Line::from(vec![Span::styled(format!(" {k}  "), Style::default().fg(t.dim)), Span::styled(v, Style::default().fg(t.fg))])
 }
@@ -735,10 +700,7 @@ fn yes(b: bool) -> &'static str {
 
 fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
-    f.render_widget(Block::default().style(Style::default().bg(t.bg)), area);
-    let parts = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).split(area);
-    f.render_widget(Paragraph::new(section(&t, "preview")), parts[0]);
-    let inner = Rect::new(parts[1].x + 1, parts[1].y, parts[1].width.saturating_sub(1), parts[1].height);
+    let inner = panel(f, &t, "Preview", None, false, area);
     app.layout.preview = inner;
 
     if app.main_view == MainView::Network {
@@ -870,105 +832,70 @@ fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
 
 fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
-    let bar = Style::default().bg(t.bar).fg(t.fg);
-    let mut spans: Vec<Span> = vec![Span::styled(" ", bar)];
-    let field = |spans: &mut Vec<Span<'static>>, parts: Vec<Span<'static>>| {
-        spans.push(Span::styled("[", bar.fg(t.mid).add_modifier(Modifier::BOLD)));
-        spans.extend(parts);
-        spans.push(Span::styled("] ", bar.fg(t.mid).add_modifier(Modifier::BOLD)));
-    };
-    if let Some(j) = &app.job {
-        let pct = (j.done as f64 / j.total.max(1) as f64 * 100.0).min(100.0);
-        let filled = (pct / 10.0) as usize;
-        field(
-            &mut spans,
-            vec![
-                Span::styled(format!("{} {} ", spinner(), j.label), bar.add_modifier(Modifier::BOLD)),
-                Span::styled("█".repeat(filled), bar.fg(t.bright)),
-                Span::styled("░".repeat(10 - filled.min(10)), bar.fg(t.dim)),
-                Span::styled(format!(" {pct:.0}%"), bar),
-                Span::styled(if j.current.is_empty() { String::new() } else { format!(" · {}", fit(&j.current, 24)) }, bar.fg(t.dim)),
-            ],
-        );
+    let base = Style::default().bg(t.bar).fg(t.fg);
+    f.render_widget(Block::default().style(base), area);
+
+    let mut right = Vec::new();
+    if !app.clipboard.is_empty() {
+        right.push(format!("clipboard: {}{}", app.clipboard.len(), if app.clip_cut { " (cut)" } else { "" }));
     }
-    if app.main_view == MainView::Network {
-        field(&mut spans, vec![Span::styled(format!("{} hosts", app.hosts.len()), bar)]);
-        field(&mut spans, vec![Span::styled(format!("{} mounted", app.mounts.len()), bar)]);
-        if app.scanning {
-            field(&mut spans, vec![Span::styled(format!("{} scanning", spinner()), bar)]);
-        }
-    } else {
-        let n = app.view.len();
-        field(&mut spans, vec![Span::styled(format!("{n} item{}", if n == 1 { "" } else { "s" }), bar)]);
-        if !app.marked.is_empty() {
-            field(&mut spans, vec![Span::styled(format!("{} marked", app.marked.len()), bar.fg(t.bright).add_modifier(Modifier::BOLD))]);
-        }
-        if !app.clipboard.is_empty() {
-            field(&mut spans, vec![Span::styled(format!("{} {}", if app.clip_cut { "cut" } else { "copied" }, app.clipboard.len()), bar)]);
-        }
-        field(
-            &mut spans,
-            vec![Span::styled(format!("{} {}", app.cfg.sort_key.label().to_lowercase(), if app.cfg.sort_reverse { "▼" } else { "▲" }), bar)],
-        );
-        field(&mut spans, vec![Span::styled(if app.cfg.view_mode == ViewMode::Icons { "icons" } else { "details" }, bar)]);
-        if app.cfg.show_hidden {
-            field(&mut spans, vec![Span::styled("hidden shown", bar)]);
-        }
+    right.push(format!("sort: {}{}", app.cfg.sort_key.label(), if app.cfg.sort_reverse { " ▼" } else { " ▲" }));
+    if app.main_view == MainView::Files {
         if let Some((free, _)) = fs_ops::disk_space(&app.cwd) {
-            field(&mut spans, vec![Span::styled(format!("{} free", fs_ops::human_size(free)), bar)]);
+            right.push(format!("{} free", fs_ops::human_size(free)));
         }
     }
-    f.render_widget(Paragraph::new(Line::from(spans)).style(bar), area);
+    let right = format!("{} ", right.join(" · "));
+    let rw = w(&right);
+
+    let left: Line = if let Some(j) = &app.job {
+        let pct = (j.done as f64 / j.total.max(1) as f64 * 100.0).min(100.0);
+        let filled = (pct / 5.0) as usize;
+        Line::from(vec![
+            Span::styled(format!(" {} {} ", spinner(), j.label), base.add_modifier(Modifier::BOLD)),
+            Span::styled("█".repeat(filled), base.fg(t.bright)),
+            Span::styled("░".repeat(20 - filled.min(20)), base.fg(t.dim)),
+            Span::styled(format!(" {pct:.0}% {}", j.current), base),
+        ])
+    } else if let Some((msg, err, _)) = &app.status {
+        Line::from(Span::styled(format!(" {msg}"), if *err { base.fg(t.error).add_modifier(Modifier::BOLD) } else { base }))
+    } else if !app.filter.is_empty() {
+        Line::from(Span::styled(format!(" filter: {} · Esc clears it", app.filter), base.add_modifier(Modifier::BOLD)))
+    } else {
+        Line::from(Span::styled(format!(" {}", tilde(&app.cwd)), base.fg(t.dim)))
+    };
+    let parts = Layout::horizontal([Constraint::Min(1), Constraint::Length(rw)]).split(area);
+    f.render_widget(Paragraph::new(left).style(base), parts[0]);
+    f.render_widget(Paragraph::new(right).style(base.fg(t.dim)), parts[1]);
 }
 
 fn draw_prompt(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
-    let base = Style::default().bg(t.bg).fg(t.fg);
-    let accent = base.fg(t.accent).add_modifier(Modifier::BOLD);
-    // an inline input (filter, go to) lives here rather than in a popup
-    if let Modal::Input { kind: kind @ (InputKind::Filter | InputKind::GoTo), input, .. } = &app.modal {
-        let filter = matches!(kind, InputKind::Filter);
-        let ctx = if filter { "[filter] " } else { "[go to] " };
-        let hint = if filter { "  ⏎ keep · Esc clear" } else { "  ⏎ go · Tab complete · Esc cancel" };
-        let avail = area.width.saturating_sub(w(ctx) + w(hint) + 1) as usize;
-        let chars: Vec<char> = input.value.chars().collect();
-        let start = input.cursor.saturating_sub(avail.saturating_sub(1));
-        let shown: String = chars.iter().skip(start).take(avail).collect();
-        let pad = avail.saturating_sub(UnicodeWidthStr::width(shown.as_str()));
-        f.render_widget(
-            Paragraph::new(Line::from(vec![
-                Span::styled(ctx, accent),
-                Span::styled(shown, base),
-                Span::styled(" ".repeat(pad), base),
-                Span::styled(hint, base.fg(t.muted)),
-            ]))
-            .style(base),
-            area,
-        );
-        f.set_cursor_position((area.x + w(ctx) + (input.cursor - start) as u16, area.y));
-        return;
+    let hints: &[(&str, &str)] = match (app.focus, app.main_view) {
+        (Focus::Sidebar, _) => &[("↑↓", "Move"), ("Enter", "Open"), ("u", "Unmount"), ("Del", "Remove bookmark"), ("Tab", "Files"), ("o", "Options"), ("F1", "Help"), ("q", "Quit")],
+        (_, MainView::Network) => &[("Enter", "Log in / Mount"), ("r", "Rescan"), ("u", "Unmount"), ("Esc", "Back"), ("Tab", "Sidebar"), ("o", "Options"), ("F1", "Help"), ("q", "Quit")],
+        _ => &[
+            ("F1", "Help"),
+            ("F2", "Menu"),
+            ("r", "Rename"),
+            ("F7", "New dir"),
+            ("^C", "Copy"),
+            ("^X", "Cut"),
+            ("^V", "Paste"),
+            ("Del", "Trash"),
+            ("Space", "Mark"),
+            ("v", "View"),
+            ("/", "Filter"),
+            ("o", "Options"),
+            ("q", "Quit"),
+        ],
+    };
+    let mut spans = vec![Span::raw(" ")];
+    for (k, v) in hints {
+        spans.push(Span::styled(*k, Style::default().fg(t.accent).add_modifier(Modifier::BOLD)));
+        spans.push(Span::styled(format!(" {v}  "), Style::default().fg(t.dim)));
     }
-    let ctx = match app.main_view {
-        MainView::Network => "[network] ".to_string(),
-        MainView::Files => format!("[{}] ", fit_end(&tilde(&app.cwd), (area.width / 3) as usize)),
-    };
-    let (msg, st) = match &app.status {
-        Some((m, true, _)) => (m.clone(), base.fg(t.error).add_modifier(Modifier::BOLD)),
-        Some((m, false, _)) => (m.clone(), base),
-        None => {
-            let h = match (app.focus, app.main_view) {
-                (_, MainView::Network) => "⏎ log in / mount · r rescan · u unmount · Esc back",
-                (Focus::Sidebar, _) => "⏎ open · ↑↓ move · Tab back to files",
-                _ => "/ filter · Ctrl+L go to · F2 menu · right-click an item for actions",
-            };
-            (h.to_string(), base.fg(t.muted))
-        }
-    };
-    let ctx_w = w(&ctx);
-    f.render_widget(
-        Paragraph::new(Line::from(vec![Span::styled(ctx, accent), Span::styled(fit(&msg, area.width.saturating_sub(ctx_w) as usize), st)])).style(base),
-        area,
-    );
+    f.render_widget(Paragraph::new(Line::from(spans)).style(Style::default().bg(t.bg)), area);
 }
 
 // ---------------------------------------------------------------------------
@@ -1034,7 +961,6 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
     match &app.modal {
         Modal::None => return,
         // filter and go-to are typed in the prompt line
-        Modal::Input { kind: InputKind::Filter | InputKind::GoTo, .. } => return,
         Modal::Input { title, input, .. } => {
             rect = centered(64, 6, area);
             let inner = popup(f, &t, title, rect, t.accent);
@@ -1044,7 +970,7 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
             let shown: String = chars.iter().skip(start).take(fw).collect();
             let field = Rect::new(inner.x + 1, inner.y + 1, inner.width.saturating_sub(2), 1);
             f.render_widget(Paragraph::new(shown).style(Style::default().bg(t.raised).fg(t.fg)), field);
-            hint_line(f, &t, inner, "⏎ confirm · Esc cancel");
+            hint_line(f, &t, inner, if matches!(app.modal, Modal::Input { kind: InputKind::GoTo, .. }) { "⏎ go · Tab complete · Esc cancel" } else { "⏎ confirm · Esc cancel" });
             f.set_cursor_position((field.x + (input.cursor - start) as u16, field.y));
         }
         Modal::Confirm { title, message, yes, sel, .. } => {
@@ -1276,7 +1202,6 @@ mod tests {
     fn fit_shortens_with_ellipsis() {
         assert_eq!(fit("hello", 10), "hello");
         assert_eq!(fit("hello world", 6), "hello…");
-        assert_eq!(fit_end("/home/me/projects/demo", 10), "…ects/demo");
     }
 
     #[test]

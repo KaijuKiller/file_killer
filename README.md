@@ -4,16 +4,20 @@ A terminal file manager written in Rust with [ratatui](https://ratatui.rs) and c
 [Entropy_OS style guide](#entropy_os-style). You can drive it with the keyboard or the mouse.
 
 ```
- ◆ file_killer   ◀  ▶  ▲  │  ▦  ≡  │ /home/user/Pictures     F1 help · F2 menu · / filter · v view · q quit  ⚙ Options
- PLACES                │ ▄▄▄▄          ▛▀▀▀▀▀▀▜▖     ▛▀▀▀▀▀▀▜▖              │ PREVIEW
- 1 ⌂ Home              │ █  ▀▀▀▀▀█     ▌  ▗▖   ▐      ▌ ▬▬▬▬ ▐              │  (thumbnail)
- 2 ↓ Downloads         │ █▀▀▀▀▀▀▀█     ▙▟██▙▄▄▟      ▙▄▄▄▄▄▄▟              │
- 3 ✕ Trash             │  Holidays      cat.png      notes.txt             │ cat.png
- DEVICES               │                                                    │ Type  Image
- 4 ▤ Root (/)          │                                                    │
- 1-9 jump · Tab focus  │                                                    │
- [12 items] [name ▲] [icons] [41 GiB free]
- [~/Pictures] / filter · Ctrl+L go to · F2 menu · right-click an item for actions
+┌ ◆ file_killer ──────────────────────────────────────────────┐┌─────────────┐
+│ ◀  ▶  ▲  │  ▦  ≡  │ /home/user/Pictures                      ││  ⚙ Options  │   ← red options button
+└─────────────────────────────────────────────────────────────┘└─────────────┘
+┌ PLACES ──────┐┌ PICTURES ─────────────── 12 items ┐┌ PREVIEW ─────────┐
+│ ⌂ Home       ││  ┏━━━┓      ┏━━━━┓                ││  (thumbnail)     │
+│ ↓ Downloads  ││  ┃   ┗━━━━┓ ┃    ┗━┓             ││                  │
+│ ✕ Trash      ││  ┣━━━━━━━━┫ ┃    ● ┃             ││ cat.png          │
+│ DEVICES      ││  ┃        ┃ ┃▂▅▇▅▃▂┃             ││ Type  Image      │
+│ ▤ Root (/)   ││  ┗━━━━━━━━┛ ┗━━━━━━┛             ││                  │
+│ NETWORK      ││   Holidays   cat.png              ││                  │   ← shown when SMB is enabled
+│ ⇄ Network    ││                                   ││                  │
+└──────────────┘└───────────────────────────────────┘└──────────────────┘
+ ~/Pictures                                              sort: Name ▲ · 41 GiB free
+ F1 Help  F2 Menu  r Rename  F7 New dir  ^C Copy  ^X Cut  ^V Paste  Del Trash  …
 ```
 
 ## Install
@@ -131,7 +135,7 @@ Press `F1` inside the program for the full list.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | copy / cut / paste |
 | `F2` / `Ctrl+P` | menu of every action |
 | `r`, `F7`, `Ctrl+N`, `Ctrl+D` | rename, new folder, new file, duplicate |
-| `1` … `9` | jump to the numbered place in the sidebar |
+| `1` … `9` | jump to the 1st … 9th place in the sidebar |
 | `Del`, `Shift+Del`, `r` in Trash | trash, delete permanently, restore |
 | `/`, `.`, `s` / `S` | filter, hidden files, sort / reverse |
 | `m` or right-click | context menu |
@@ -144,7 +148,7 @@ Press `F1` inside the program for the full list.
 ## Entropy_OS style
 
 file_killer follows the Entropy_OS style guide's rules for applications:
-- **Layout:** the "IRC layout" (A1): top bar, numbered sidebar, dividers, status bar of `[bracketed]` fields, prompt line.
+- **Layout:** file_killer keeps its own layout rather than one of the guide's two families (A1). It has a boxed top bar with the red Options button, boxed Places / folder / Preview panels titled like the sidebar headings, a status line and a key-hint line.
 - **Shape:** square corners, with accent borders on focus (F3, A2).
 - **Colour:** every colour is a role, in truecolor, with a 256-colour fallback when `COLORTERM` isn't `truecolor`/`24bit` (F1, A3).
 - **Themes:** the six standard themes plus System (F2).

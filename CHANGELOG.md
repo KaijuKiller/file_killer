@@ -4,7 +4,7 @@ The release workflow copies the section for the version being released into the 
 
 ## 0.3.0
 - Rebuilt the interface to the Entropy_OS style guide:
-  - **Layout:** IRC layout with a one-line top bar (◆ file_killer badge, navigation, view buttons, path, key hints, the red Options button), a numbered sidebar with dividers, a status bar of `[bracketed]` fields and a prompt line where filter and go-to are typed.
+  - **Layout:** the 0.2.0 layout is kept: a boxed top bar with the red Options button, boxed Places / folder / Preview panels (titles now in the sidebar headings' accent capitals), a status line and a key-hint line.
   - **Shape:** square borders everywhere.
   - **Popups:** surface backgrounds and an accent border, with the title in the border, an accent-filled selected row and a key hint line.
 - **Themes:** they're now the guide's six (Entropy, Cobalt, Emerald, Amber, Amethyst, Mono) plus System. System reads the Entropy_OS desktop palette and recolours when it receives SIGUSR1. Crimson, Ocean, Forest and Violet still work as aliases. Colours are truecolor, with a 256-colour fallback.

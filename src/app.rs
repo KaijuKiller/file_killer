@@ -412,7 +412,7 @@ pub const HELP: &[(&str, &str)] = &[
     ("o / F9 / ⚙ button", "Options (SMB, themes, thumbnails…)"),
     ("F1 / ?", "This help"),
     ("F2 / Ctrl+P", "Menu: every action, type to search"),
-    ("1 … 9", "Jump to the numbered place in the sidebar"),
+    ("1 … 9", "Jump to the 1st … 9th place in the sidebar"),
     ("Ctrl+O", "Open the selected item"),
     ("q / Ctrl+Q", "Quit"),
     ("", "Network (enable SMB in Options)"),
