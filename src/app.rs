@@ -186,6 +186,12 @@ pub enum MenuAction {
     CycleSort,
     /// A divider line; not selectable.
     Separator,
+    /// Drop menu: move / copy / link dragged items into a folder, or trash them.
+    DropMove { paths: Vec<PathBuf>, dest: PathBuf },
+    DropCopy { paths: Vec<PathBuf>, dest: PathBuf },
+    DropLink { paths: Vec<PathBuf>, dest: PathBuf },
+    DropTrash(Vec<PathBuf>),
+    Cancel,
     GoTo,
     Filter,
     Options,
@@ -216,6 +222,17 @@ pub enum Modal {
     Menu { items: Vec<(String, MenuAction)>, sel: usize, x: u16, y: u16 },
     Help { scroll: u16 },
     Message { title: String, text: String, error: bool },
+}
+
+/// A mouse drag in the file panel. It becomes `active` once the pointer has
+/// moved a little; `target` is the folder that would receive a drop.
+#[derive(Clone)]
+pub struct DragState {
+    pub paths: Vec<PathBuf>,
+    pub start: (u16, u16),
+    pub pos: (u16, u16),
+    pub active: bool,
+    pub target: Option<PathBuf>,
 }
 
 pub struct JobState {
@@ -323,6 +340,8 @@ pub struct App {
     pub pending_osc: Option<String>,
     /// Watches the folder on screen so outside changes show up (watch.rs).
     watch: crate::watch::DirWatch,
+    /// Items being dragged with the mouse, if any.
+    pub drag: Option<DragState>,
 }
 
 fn normalize(p: &Path) -> PathBuf {
@@ -387,6 +406,7 @@ pub const HELP: &[(&str, &str)] = &[
     ("", "Selection"),
     ("Space / Insert, Ctrl+click", "Mark / unmark item"),
     ("Shift+click", "Mark a range"),
+    ("drag onto a folder", "Move, copy or link there (also onto sidebar places and the path)"),
     ("Ctrl+A", "Mark all"),
     ("Esc", "Clear marks / filter"),
     ("/ or Ctrl+F", "Filter items by name"),
@@ -477,6 +497,7 @@ impl App {
             icon_rows: 1,
             pending_osc: None,
             watch: crate::watch::DirWatch::new(),
+            drag: None,
         };
         if app.theme_idx == theme::SYSTEM {
             theme::register_themed_app();
@@ -1669,7 +1690,33 @@ impl App {
                 self.cfg.sort_key = self.cfg.sort_key.next();
                 self.resort();
             }
-            MenuAction::Separator => {}
+            MenuAction::Separator | MenuAction::Cancel => {}
+            MenuAction::DropMove { paths, dest } => {
+                fs_ops::spawn_transfer(paths, dest, true, self.job_tx.clone());
+                self.start_job("Moving");
+                self.marked.clear();
+            }
+            MenuAction::DropCopy { paths, dest } => {
+                fs_ops::spawn_transfer(paths, dest, false, self.job_tx.clone());
+                self.start_job("Copying");
+                self.marked.clear();
+            }
+            MenuAction::DropLink { paths, dest } => {
+                let mut errors = Vec::new();
+                for p in &paths {
+                    let link = fs_ops::unique_dest(&dest, p.file_name().unwrap_or_default());
+                    if let Err(e) = std::os::unix::fs::symlink(p, &link) {
+                        errors.push(format!("{}: {e}", p.display()));
+                    }
+                }
+                self.marked.clear();
+                self.refresh();
+                match errors.first() {
+                    None => self.set_status(format!("Linked {} in {}", describe(&paths), dest.display())),
+                    Some(e) => self.set_error(format!("Couldn't create the link: {e}")),
+                }
+            }
+            MenuAction::DropTrash(paths) => self.do_trash(paths),
             MenuAction::GoTo => self.goto_prompt(),
             MenuAction::Filter => self.filter_prompt(),
             MenuAction::Options => self.modal = Modal::Options { sel: 0 },
@@ -1892,6 +1939,11 @@ impl App {
     // -----------------------------------------------------------------------
 
     pub fn on_key(&mut self, k: KeyEvent) -> Option<Action> {
+        if k.code == KeyCode::Esc && self.drag.as_ref().is_some_and(|d| d.active) {
+            self.drag = None;
+            self.set_status("Drag cancelled");
+            return None;
+        }
         if !matches!(self.modal, Modal::None) {
             return self.modal_key(k);
         }
@@ -2424,6 +2476,65 @@ impl App {
     // mouse
     // -----------------------------------------------------------------------
 
+    /// The file-panel item at a screen position (index into `view`).
+    fn item_at(&self, x: u16, y: u16) -> Option<usize> {
+        let r = self.layout.main;
+        let inside = |r: Rect| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+        if self.main_view != MainView::Files || !inside(r) {
+            return None;
+        }
+        if self.icons() {
+            return self.layout.tiles.iter().find(|(t, _)| inside(*t)).map(|(_, i)| *i);
+        }
+        if y == r.y {
+            return None; // the column headings
+        }
+        let idx = (y - r.y - 1) as usize + self.table.offset();
+        (idx < self.view.len()).then_some(idx)
+    }
+
+    /// The folder that dragged items would go into if released at (x, y):
+    /// a folder in the file panel, a sidebar place, or part of the path in
+    /// the top bar. Never one of the dragged items, a folder inside them, or
+    /// the folder they are already in.
+    pub fn drop_target_at(&self, x: u16, y: u16) -> Option<PathBuf> {
+        let drag = self.drag.as_ref()?;
+        let inside = |r: Rect| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+        let dest = if let Some(i) = self.item_at(x, y) {
+            let e = &self.entries[self.view[i]];
+            e.is_dir.then(|| e.path.clone())
+        } else if inside(self.layout.sidebar) {
+            let idx = (y - self.layout.sidebar.y) as usize + self.side_state.offset();
+            self.sidebar.get(idx).and_then(|it| self.side_item_path(it))
+        } else {
+            self.layout.crumbs.iter().find(|(r, _)| inside(*r)).map(|(_, p)| p.clone())
+        }?;
+        if drag.paths.iter().any(|p| dest.starts_with(p) || p.parent() == Some(dest.as_path())) {
+            return None;
+        }
+        Some(dest)
+    }
+
+    /// The menu shown when dragged items are released over a folder.
+    fn drop_menu(&mut self, paths: Vec<PathBuf>, dest: PathBuf, x: u16, y: u16) {
+        let items = if dest == fs_ops::trash_files_dir() {
+            vec![
+                ("Move to trash".to_string(), MenuAction::DropTrash(paths)),
+                (String::new(), MenuAction::Separator),
+                ("Cancel".to_string(), MenuAction::Cancel),
+            ]
+        } else {
+            vec![
+                ("Move here".to_string(), MenuAction::DropMove { paths: paths.clone(), dest: dest.clone() }),
+                ("Copy here".to_string(), MenuAction::DropCopy { paths: paths.clone(), dest: dest.clone() }),
+                ("Link here".to_string(), MenuAction::DropLink { paths, dest }),
+                (String::new(), MenuAction::Separator),
+                ("Cancel".to_string(), MenuAction::Cancel),
+            ]
+        };
+        self.open_menu(items, x, y);
+    }
+
     pub fn on_mouse(&mut self, m: MouseEvent) -> Option<Action> {
         let (x, y) = (m.column, m.row);
         let inside = |r: Rect| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
@@ -2554,6 +2665,7 @@ impl App {
                             };
                             if let Some(idx) = hit {
                                 let p = self.entries[self.view[idx]].path.clone();
+                                let item = p.clone();
                                 if right {
                                     // right-clicking outside the marked set acts on that item alone
                                     if !self.marked.is_empty() && !self.marked.contains(&p) {
@@ -2570,6 +2682,12 @@ impl App {
                                     }
                                 }
                                 self.table.select(Some(idx));
+                                let plain = !right && !m.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SHIFT);
+                                if plain {
+                                    // dragging a marked item takes all marked items along
+                                    let paths = if self.marked.contains(&item) { self.targets() } else { vec![item] };
+                                    self.drag = Some(DragState { paths, start: (x, y), pos: (x, y), active: false, target: None });
+                                }
                             }
                             if right {
                                 self.context_menu(hit.is_some(), x, y);
@@ -2600,6 +2718,34 @@ impl App {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                None
+            }
+            MouseEventKind::Drag(MouseButton::Left) => {
+                if let Some(d) = self.drag.as_mut() {
+                    // a small wobble while clicking isn't a drag
+                    if !d.active && (x.abs_diff(d.start.0) >= 2 || y != d.start.1) {
+                        d.active = true;
+                    }
+                    d.pos = (x, y);
+                }
+                if self.drag.as_ref().is_some_and(|d| d.active) {
+                    let target = self.drop_target_at(x, y);
+                    if let Some(d) = self.drag.as_mut() {
+                        d.target = target;
+                    }
+                }
+                None
+            }
+            MouseEventKind::Up(MouseButton::Left) => {
+                if let Some(d) = self.drag.take() {
+                    if d.active {
+                        self.last_click = None; // a drag isn't half of a double-click
+                        match d.target {
+                            Some(dest) => self.drop_menu(d.paths, dest, x, y),
+                            None => self.set_status("Nothing dropped · release over a folder to move or copy there"),
                         }
                     }
                 }

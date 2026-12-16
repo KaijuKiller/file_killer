@@ -87,7 +87,8 @@ The portable build keeps its settings in `config.toml` next to the binary. Its `
 - **View:**
   - show or hide hidden files
   - sort by name, size, date or type (folders first is optional); click a column header to sort by it
-- **Mouse:** click, double-click, right-click context menus, scroll wheel
+- **Drag and drop:** drag files onto a folder, a sidebar place or a folder in the path, and choose **Move here**, **Copy here** or **Link here** when you let go (dropping on Trash moves them to the trash). Drag one of several marked items to take them all. `Esc` cancels a drag.
+- **Mouse:** click, double-click, drag and drop, right-click context menus, scroll wheel
 - **Command menu:** `F2` or `Ctrl+P` lists every action with its key; type to search.
 - **Options menu:** the red **⚙ Options** button at the top right, or `o` / `F9`:
   - Enable SMB (network shares)

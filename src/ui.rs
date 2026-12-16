@@ -61,6 +61,15 @@ fn fit(s: &str, max: usize) -> String {
     out
 }
 
+/// The folder a drag would drop into right now, if a drag is under way.
+fn drop_target(app: &App) -> Option<PathBuf> {
+    app.drag.as_ref().filter(|d| d.active).and_then(|d| d.target.clone())
+}
+
+fn folder_name(p: &Path) -> String {
+    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "/".into())
+}
+
 fn tilde(p: &Path) -> String {
     if let Some(home) = dirs::home_dir() {
         if p == home {
@@ -117,6 +126,17 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
     draw_status(f, app, rows[2]);
     draw_prompt(f, app, rows[3]);
+
+    if let Some(d) = app.drag.as_ref().filter(|d| d.active) {
+        let what = if d.paths.len() == 1 { folder_name(&d.paths[0]) } else { format!("{} items", d.paths.len()) };
+        let label = format!(" » {} ", fit(&what, 28));
+        let lw = w(&label).min(area.width);
+        let x = (d.pos.0 + 2).min(area.width.saturating_sub(lw));
+        let r = Rect::new(x, d.pos.1.min(area.height.saturating_sub(1)), lw, 1);
+        f.render_widget(Clear, r);
+        f.render_widget(Paragraph::new(label).style(Style::default().bg(t.accent).fg(t.on_accent).add_modifier(Modifier::BOLD)), r);
+        app.image_slot = None;
+    }
 
     if !matches!(app.modal, Modal::None) {
         app.image_slot = None;
@@ -205,7 +225,13 @@ fn draw_topbar(f: &mut Frame, app: &mut App, area: Rect) {
         let last = crumbs.len() - 1;
         for (i, (name, path)) in crumbs.iter().enumerate().skip(first) {
             let name = fit(name, avail.saturating_sub(2).max(4));
-            let st = if i == last { base.fg(t.accent).add_modifier(Modifier::BOLD) } else { base };
+            let st = if drop_target(app).as_ref() == Some(path) {
+                Style::default().bg(t.bright).fg(t.void).add_modifier(Modifier::BOLD)
+            } else if i == last {
+                base.fg(t.accent).add_modifier(Modifier::BOLD)
+            } else {
+                base
+            };
             let r = push(&mut spans, &mut x, name, st);
             app.layout.crumbs.push((r, path.clone()));
             if i != last && i != 0 {
@@ -278,7 +304,10 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
             let text = fit(&format!(" {icon} {label}"), width.saturating_sub(1 + w(&extra) as usize));
             let pad = width.saturating_sub(w(&text) as usize + w(&extra) as usize);
             let is_cursor = focused && cursor == Some(i);
-            let row = if active {
+            let is_target = path.is_some() && drop_target(app) == path;
+            let row = if is_target {
+                Style::default().bg(t.bright).fg(t.void).add_modifier(Modifier::BOLD)
+            } else if active {
                 // the active entry is a full-width accent row (A1)
                 Style::default().bg(t.accent).fg(t.on_accent).add_modifier(Modifier::BOLD)
             } else if is_cursor {
@@ -286,7 +315,7 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
             } else {
                 base
             };
-            let extra_st = if active { row } else { row.fg(t.muted) };
+            let extra_st = if active || is_target { row } else { row.fg(t.muted) };
             ListItem::new(Line::from(vec![
                 Span::styled(text, row),
                 Span::styled(extra, extra_st),
@@ -362,6 +391,7 @@ fn draw_details(f: &mut Frame, app: &mut App, area: Rect) {
     let header = Row::new(header_cells).style(Style::default().bg(t.bg).fg(t.accent).add_modifier(Modifier::BOLD));
 
     let sel = app.table.selected();
+    let target = drop_target(app);
     let cut: std::collections::HashSet<&PathBuf> = if app.clip_cut { app.clipboard.iter().collect() } else { Default::default() };
     let in_trash = app.in_trash();
     let rows: Vec<Row> = app
@@ -374,7 +404,10 @@ fn draw_details(f: &mut Frame, app: &mut App, area: Rect) {
             let marked = app.marked.contains(&e.path);
             let is_cut = cut.contains(&e.path);
             let selected = sel == Some(vi);
-            let row_bg = if selected {
+            let is_target = target.as_ref() == Some(&e.path);
+            let row_bg = if is_target {
+                t.bright
+            } else if selected {
                 if focused {
                     t.accent
                 } else {
@@ -383,7 +416,7 @@ fn draw_details(f: &mut Frame, app: &mut App, area: Rect) {
             } else {
                 t.bg
             };
-            let on_sel = selected && focused;
+            let on_sel = (selected && focused) || is_target;
             let base = Style::default().bg(row_bg);
             let name_st = if on_sel {
                 base.fg(t.on_accent).add_modifier(Modifier::BOLD)
@@ -551,6 +584,7 @@ fn draw_icons(f: &mut Frame, app: &mut App, area: Rect) {
     app.icon_rows = rows_vis;
 
     let cut: std::collections::HashSet<&PathBuf> = if app.clip_cut { app.clipboard.iter().collect() } else { Default::default() };
+    let target = drop_target(app);
     let mut tiles = Vec::new();
     let mut cursor = Rect::default();
     for vr in 0..rows_vis {
@@ -570,14 +604,17 @@ fn draw_icons(f: &mut Frame, app: &mut App, area: Rect) {
             let selected = idx == sel;
             let marked = app.marked.contains(&e.path);
             let is_cut = cut.contains(&e.path);
-            let tile_bg = if selected { t.select } else { t.bg };
+            let is_target = target.as_ref() == Some(&e.path);
+            let tile_bg = if is_target { t.raised } else if selected { t.select } else { t.bg };
             let base = Style::default().bg(tile_bg);
             f.render_widget(Block::default().style(base), r);
 
             // picture: outline in accent, glyph in bright, detail in fg (OS10)
             let mut lines = art_lines(&t, kind, tile_bg, is_cut);
             // name: the selected label is an accent bar when focused (A1)
-            let label_st = if selected && focused {
+            let label_st = if is_target {
+                Style::default().bg(t.bright).fg(t.void).add_modifier(Modifier::BOLD)
+            } else if selected && focused {
                 Style::default().bg(t.accent).fg(t.on_accent).add_modifier(Modifier::BOLD)
             } else if selected {
                 Style::default().bg(t.raised).fg(t.fg).add_modifier(Modifier::BOLD)
@@ -594,7 +631,7 @@ fn draw_icons(f: &mut Frame, app: &mut App, area: Rect) {
             for l in wrap_label(&e.name, label_w) {
                 let pad = label_w.saturating_sub(UnicodeWidthStr::width(l.as_str()));
                 let (lp, rp) = (pad / 2, pad - pad / 2);
-                let fill = if selected { label_st } else { base };
+                let fill = if selected || is_target { label_st } else { base };
                 lines.push(Line::from(vec![
                     Span::styled(" ".repeat(lp + 1), fill),
                     Span::styled(l, label_st),
@@ -875,6 +912,14 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
             Span::styled("░".repeat(20 - filled.min(20)), base.fg(t.dim)),
             Span::styled(format!(" {pct:.0}% {}", j.current), base),
         ])
+    } else if let Some(d) = app.drag.as_ref().filter(|d| d.active) {
+        let what = if d.paths.len() == 1 { format!("'{}'", folder_name(&d.paths[0])) } else { format!("{} items", d.paths.len()) };
+        let text = match &d.target {
+            Some(dest) if *dest == fs_ops::trash_files_dir() => format!(" Release to move {what} to the trash"),
+            Some(dest) => format!(" Release to move, copy or link {what} into {}", folder_name(dest)),
+            None => " Drag onto a folder, a sidebar place or the path · Esc cancels".to_string(),
+        };
+        Line::from(Span::styled(text, base.add_modifier(Modifier::BOLD)))
     } else if let Some((msg, err, _)) = &app.status {
         Line::from(Span::styled(format!(" {msg}"), if *err { base.fg(t.error).add_modifier(Modifier::BOLD) } else { base }))
     } else if !app.filter.is_empty() {
@@ -1155,8 +1200,13 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
             let mx = (*x).min(area.width.saturating_sub(mw));
             let my = if *y + mh > area.height { area.height.saturating_sub(mh) } else { *y };
             rect = Rect::new(mx, my, mw.min(area.width), mh.min(area.height));
-            let on_item = matches!(mitems.first(), Some((_, MenuAction::Open)));
-            let inner = popup(f, &t, if on_item { "Actions" } else { "Folder" }, rect, t.accent);
+            let title = match mitems.first().map(|(_, a)| a) {
+                Some(MenuAction::DropMove { dest, .. }) => format!("Drop into {}", fit(&folder_name(dest), 24)),
+                Some(MenuAction::DropTrash(_)) => "Drop on Trash".to_string(),
+                Some(MenuAction::Open) => "Actions".to_string(),
+                _ => "Folder".to_string(),
+            };
+            let inner = popup(f, &t, &title, rect, t.accent);
             for (i, (label, action)) in mitems.iter().enumerate() {
                 if i as u16 >= inner.height.saturating_sub(1) {
                     break;
