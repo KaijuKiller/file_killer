@@ -321,6 +321,8 @@ pub struct App {
     pub icon_rows: usize,
     /// Escape sequence (OSC 52 clipboard) for the main loop to write.
     pub pending_osc: Option<String>,
+    /// Watches the folder on screen so outside changes show up (watch.rs).
+    watch: crate::watch::DirWatch,
 }
 
 fn normalize(p: &Path) -> PathBuf {
@@ -474,6 +476,7 @@ impl App {
             icon_cols: 1,
             icon_rows: 1,
             pending_osc: None,
+            watch: crate::watch::DirWatch::new(),
         };
         if app.theme_idx == theme::SYSTEM {
             theme::register_themed_app();
@@ -531,6 +534,7 @@ impl App {
         self.table.select(if self.view.is_empty() { None } else { Some(idx) });
         self.main_view = MainView::Files;
         self.preview_cache = None;
+        self.watch.follow(path);
         Ok(())
     }
 
@@ -550,6 +554,19 @@ impl App {
                 }
             }
             Err(e) => self.set_error(format!("{}: {e}", path.display())),
+        }
+    }
+
+    /// Reload after a change made outside file_killer, keeping the cursor,
+    /// marks, filter and scroll, and redrawing the thumbnail if the file
+    /// under the cursor changed.
+    fn auto_refresh(&mut self) {
+        let before = self.current().map(|e| (e.path.clone(), e.modified, e.size));
+        self.refresh();
+        let after = self.current().map(|e| (e.path.clone(), e.modified, e.size));
+        if before != after {
+            self.thumb = None;
+            self.thumb_pending = None;
         }
     }
 
@@ -1017,6 +1034,16 @@ impl App {
     // -----------------------------------------------------------------------
 
     pub fn tick(&mut self) {
+        let due = self.watch.poll();
+        if due.mounts {
+            if self.cfg.smb_enabled {
+                self.mounts = network::existing_mounts();
+            }
+            self.rebuild_sidebar();
+        }
+        if due.folder && self.main_view == MainView::Files {
+            self.auto_refresh();
+        }
         if self.reload.swap(false, Ordering::Relaxed) && self.theme_idx == theme::SYSTEM {
             self.theme = Theme::load(theme::SYSTEM);
             self.set_status("Desktop colours changed — file_killer now matches them");

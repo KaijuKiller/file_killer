@@ -80,6 +80,7 @@ The portable build keeps its settings in `config.toml` next to the binary. Its `
   - compress to .tar.gz or .zip, extract here
   - properties, including a permission editor (chmod)
   - open, open with…, edit in `$EDITOR`, open a terminal here
+- **Live updates:** the folder on screen refreshes by itself when files are added, changed, renamed or removed by other programs. It uses inotify, plus a check every 2 seconds for network shares, and keeps the cursor, marks, filter and scroll position. The Devices list follows drives being plugged in or removed.
 - **Selection and navigation:**
   - mark several items, select all, filter by name
   - back, forward and up; clickable breadcrumbs; go-to-location with Tab completion

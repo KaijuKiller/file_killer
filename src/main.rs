@@ -8,6 +8,7 @@ mod network;
 mod preview;
 mod theme;
 mod ui;
+mod watch;
 
 use app::{Action, App};
 use ratatui::backend::CrosstermBackend;

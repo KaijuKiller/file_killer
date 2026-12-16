@@ -14,6 +14,7 @@ The release workflow copies the section for the version being released into the 
   - HTML/XML get `</>`, other code gets `< >`, and shell scripts now use the program icon `>_`.
 - **Command menu:** `F2` / `Ctrl+P` open a searchable menu of every action. Rename moves to `r` (in Trash, `r` still restores). `1`–`9` jump to sidebar places, and `Ctrl+O` opens the selected item.
 - **Confirmations:** they name the action ("Delete 3 items?" → Delete / Cancel); the destructive choice is in bright.
+- **Live updates:** the folder on screen now refreshes by itself when files are added, changed, renamed or removed outside file_killer. It uses inotify, folding bursts of changes into one reload, plus a 2-second check for network shares. The cursor, marks, filter and scroll position are kept. The Devices list also updates when drives are plugged in or removed.
 - **App icon:** the guide's file manager icon, shipped in the Arch packages and the portable builds. The portable `install.sh` now also adds a menu entry and the icon.
 
 ## 0.2.0

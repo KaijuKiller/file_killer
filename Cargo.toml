@@ -20,6 +20,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 libc = "0.2"
 unicode-width = "=0.2.0"
 signal-hook = "0.3"
+notify = "8"
 
 [profile.release]
 opt-level = 3
