@@ -7,7 +7,8 @@ It covers:
     tools such as proc-macros are left out, since none of their code ships),
   * the Rust standard library (from the toolchain's COPYRIGHT-library.html,
     or the copy in packaging/licenses/ if the toolchain lacks it),
-  * musl libc, which the static Linux builds link in.
+  * musl libc, which the static Linux builds link in (left out when no target
+    is a musl one, e.g. the Nix package, which links the system's glibc).
 
 Usage: scripts/third_party_licenses.py OUTPUT TARGET [TARGET...]
 Run from the repository root after `cargo fetch`.
@@ -71,6 +72,7 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     out_path, targets = sys.argv[1], sys.argv[2:]
+    with_musl = any("musl" in t for t in targets)
     root = os.getcwd()
     meta = json.loads(run("cargo", "metadata", "--locked", "--format-version", "1"))
     used = linked_crates(targets)
@@ -84,14 +86,14 @@ def main():
         "THIRD-PARTY SOFTWARE NOTICES FOR file_killer",
         "",
         "file_killer itself is released under the MIT licence (see LICENSE).",
-        "The program is distributed as a single statically linked binary that",
-        "contains the third-party components listed below. Their copyright",
-        "notices and licence terms follow. Where a component offers a choice of",
-        "licences, any one of them may be relied on; all supplied texts are",
-        "reproduced. Source code for every crate is available from the crates.io",
-        "URL given with it.",
+        "The program binary contains the third-party components listed below.",
+        "Their copyright notices and licence terms follow. Where a component",
+        "offers a choice of licences, any one of them may be relied on; all",
+        "supplied texts are reproduced. Source code for every crate is available",
+        "from the crates.io URL given with it.",
         "",
-        f"Contents: {len(pkgs)} Rust crates, the Rust standard library, musl libc.",
+        f"Contents: {len(pkgs)} Rust crates, the Rust standard library"
+        + (", musl libc." if with_musl else "."),
         f"Targets: {', '.join(targets)}",
         "",
     ]
@@ -122,8 +124,9 @@ def main():
     parts += [RULE, f"Rust standard library ({version})", "Source: https://github.com/rust-lang/rust", RULE, "", std_text]
 
     musl = os.path.join(root, "packaging", "licenses", "musl-COPYRIGHT.txt")
-    parts += [RULE, "musl libc", "Source: https://musl.libc.org/", RULE, "",
-              open(musl, encoding="utf-8").read().strip() + "\n"]
+    if with_musl:
+        parts += [RULE, "musl libc", "Source: https://musl.libc.org/", RULE, "",
+                  open(musl, encoding="utf-8").read().strip() + "\n"]
 
     with open(out_path, "w", encoding="utf-8") as f:
         f.write("\n".join(parts))

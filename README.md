@@ -22,7 +22,7 @@ A terminal file manager written in Rust with [ratatui](https://ratatui.rs) and c
 
 ## Install
 
-Every download contains a statically linked binary, so it has no runtime dependencies.
+Every download contains a statically linked binary, so it has no runtime dependencies. For NixOS, see [NixOS](#nixos) below.
 
 | Your machine | Arch package | Portable |
 | --- | --- | --- |
@@ -53,7 +53,53 @@ tar -xzf file_killer-0.3.0-x86_64-linux-portable.tar.gz
 The portable build keeps its settings in `config.toml` next to the binary. Its `install.sh` copies the program to `~/.local/bin` and adds a menu entry and the app icon (`--no-desktop` skips those).
 
 **From source:** run `cargo build --release`, or on Arch run `makepkg -si` in `packaging/arch/`.
-`scripts/package.sh` rebuilds both downloads into `dist/`.
+`scripts/package.sh` rebuilds every download into `dist/`.
+
+### NixOS
+
+The repository is a Nix flake. It has packages for `x86_64-linux` and `aarch64-linux` (PCs and 64-bit Raspberry Pis), a NixOS module and an overlay. It builds against the NixOS 26.11 channel.
+
+**As part of your system** (`/etc/nixos/flake.nix`):
+
+```nix
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+  # The repository is private: this uses your SSH key for GitHub.
+  inputs.file_killer.url = "git+ssh://git@github.com/KaijuKiller/file_killer?ref=refs/tags/v0.3.0";
+  inputs.file_killer.inputs.nixpkgs.follows = "nixpkgs";
+
+  outputs = { nixpkgs, file_killer, ... }: {
+    nixosConfigurations.my-pc = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./configuration.nix
+        file_killer.nixosModules.default
+        { programs.file_killer.enable = true; }
+      ];
+    };
+  };
+}
+```
+
+Then run `sudo nixos-rebuild switch`. `programs.file_killer.smb` is on by default. It installs smbclient and cifs-utils and turns on GVfs and Avahi, so SMB browsing and mounting work. Set it to `false` for just the file manager.
+
+**From the release download** (no GitHub access needed):
+
+```bash
+tar -xzf file_killer-0.3.0-source.tar.gz
+```
+
+```bash
+nix profile install ./file_killer-0.3.0
+```
+
+Or try it without installing: `nix run ./file_killer-0.3.0`.
+
+**Packages:**
+- `file_killer`, the default: includes zip, unzip and 7z for compressing and extracting.
+- `file_killer-full`: also bundles Samba, Avahi and xdg-utils. That's about 500 MiB with its dependencies, against about 70 MiB for the default.
+
+On NixOS the module's `smb` option is the lighter way to get SMB support. The portable x86_64 and aarch64 builds also run on NixOS as they are, since they're static.
 
 ## Features
 
@@ -170,7 +216,7 @@ file_killer follows the Entropy_OS style guide's rules for applications:
 2. Commit and push to `main`.
 3. Either open the repo's **Actions** tab, choose **Release**, then **Run workflow**, or push a tag: `git tag v0.3.0 && git push origin v0.3.0`.
 
-The workflow creates the `v<version>` tag and the release. It writes the notes from `packaging/release-notes.md` plus the matching `CHANGELOG.md` section, and attaches the Arch packages, the portable builds and `SHA256SUMS`. Running it again for a version that already has a release replaces that release's files.
+The workflow creates the `v<version>` tag and the release. It writes the notes from `packaging/release-notes.md` plus the matching `CHANGELOG.md` section, and attaches the Arch packages, the portable builds, the source archive (with the Nix flake) and `SHA256SUMS`. It builds and tests the Nix package first and stops if that fails. Running it again for a version that already has a release replaces that release's files.
 
 ## License
 
@@ -179,5 +225,6 @@ file_killer is released under the [MIT licence](LICENSE).
 Each download is a single static binary. Besides file_killer's own code it contains open-source Rust libraries, the Rust standard library and musl libc. Their licences are all permissive: mostly MIT and/or Apache-2.0, with some BSD, Zlib, ISC and BSL-1.0, plus MPL-2.0 for the unmodified `option-ext` crate. Their copyright notices are collected in `THIRD_PARTY_LICENSES`:
 - in the Arch packages, at `/usr/share/licenses/file_killer/THIRD_PARTY_LICENSES`
 - in the portable archives, next to the binary
+- in the Nix package, at `share/licenses/file_killer/THIRD_PARTY_LICENSES` (the Nix build links the system's glibc instead of musl)
 
 `scripts/third_party_licenses.py` generates this file from `Cargo.lock` at build time. The musl and Rust standard library notices are kept in `packaging/licenses/`.

@@ -1,5 +1,6 @@
-# Builds every download (Arch packages + portable builds for x86_64 and
-# Raspberry Pi) and publishes them as a GitHub release.
+# Builds every download (Arch packages, portable builds for x86_64 and
+# Raspberry Pi, and the source archive with the Nix flake for NixOS) and
+# publishes them as a GitHub release. The Nix package is built and tested first.
 #
 # Two ways to release:
 #   * Actions tab -> "Release" -> "Run workflow": releases the version in
@@ -21,7 +22,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  nix:
+    name: Nix flake (NixOS)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Check the flake
+        run: nix flake check -L
+      - name: Build the package and run its tests
+        run: nix build -L .#file_killer
+      - name: Run it
+        run: nix run .# -- --version
+
   release:
+    needs: nix
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

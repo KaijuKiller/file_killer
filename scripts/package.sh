@@ -2,6 +2,7 @@
 # Builds the release downloads into dist/. For each architecture:
 #   file_killer-<ver>-1-<arch>.pkg.tar.zst            Arch Linux / Arch Linux ARM package
 #   file_killer-<ver>-<arch>-linux-portable.tar.gz    portable build, runs from any folder
+# plus file_killer-<ver>-source.tar.gz (source with the Nix flake, for NixOS).
 # Every build uses a statically linked (musl) binary, so it has no runtime dependencies.
 #
 # Usage: scripts/package.sh [x86_64] [aarch64] [armv7] [armv6]   (default: all)
@@ -191,6 +192,14 @@ for cfg in "${CONFIGS[@]}"; do
   [ "$ARCH" != "-" ] && build_arch_pkg "$BIN" "$ARCH"
   build_portable "$BIN" "$LABEL" "$DESC"
 done
+
+# Source archive with the Nix flake, for NixOS (and anyone building from source):
+#   tar xf file_killer-<ver>-source.tar.gz && nix profile install ./file_killer-<ver>
+# Uses the working tree's tracked files, so uncommitted edits are included.
+SRC="$NAME-$VER-source.tar.gz"
+TREE=$(git stash create 2>/dev/null || true)  # empty when there are no edits
+git archive --format=tar.gz --prefix="$NAME-$VER/" -o "$DIST/$SRC" "${TREE:-HEAD}"
+BUILT+=("$SRC")
 
 cd "$DIST"
 # Keep checksums for every download present in dist/.

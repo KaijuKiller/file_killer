@@ -1,4 +1,4 @@
-Terminal file manager with a Dolphin-style icon view, SMB network browsing, colour themes and image thumbnails. Every download is a single statically linked program with no dependencies.
+Terminal file manager with a Dolphin-style icon view, SMB network browsing, colour themes and image thumbnails. Every program download is a single statically linked binary with no dependencies.
 
 ## Which file do I need?
 
@@ -14,5 +14,7 @@ Terminal file manager with a Dolphin-style icon view, SMB network browsing, colo
 **Portable:** unpack it and run `./file_killer`. Settings are saved next to the program; `./install.sh` copies it to `~/.local/bin`.
 
 **On Raspberry Pi OS:** use the portable build.
+
+**NixOS:** download `file_killer-{VERSION}-source.tar.gz`, unpack it and run `nix profile install ./file_killer-{VERSION}`. To add it to your system configuration with the NixOS module instead, see the README. The portable x86_64 and aarch64 builds also run on NixOS as they are.
 
 Check your download with `sha256sum -c SHA256SUMS`.
