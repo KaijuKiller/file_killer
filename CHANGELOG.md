@@ -17,6 +17,7 @@ The release workflow copies the section for the version being released into the 
 - **Live updates:** the folder on screen now refreshes by itself when files are added, changed, renamed or removed outside file_killer. It uses inotify, folding bursts of changes into one reload, plus a 2-second check for network shares. The cursor, marks, filter and scroll position are kept. The Devices list also updates when drives are plugged in or removed.
 - **Drag and drop:** drag files or marked items onto a folder, a sidebar place or a folder in the path; a menu then offers Move here, Copy here or Link here (Move to trash when dropped on Trash). The target is highlighted while you drag, and `Esc` cancels.
 - **NixOS:** the repository is now a Nix flake with packages for x86_64 and aarch64 (`file_killer`, `file_killer-full`), a NixOS module (`programs.file_killer.enable`, with SMB support on by default), an overlay and a dev shell. Releases add `file_killer-<version>-source.tar.gz`, which installs with `nix profile install`, and the release workflow builds and tests the Nix package before publishing.
+- **Docs:** a shorter README with screenshots of the new interface and credits. The full feature and key reference moved to `docs/USAGE.md`, install steps to `docs/INSTALL.md`, and building and releasing to `docs/DEVELOPING.md`.
 - **App icon:** the guide's file manager icon, shipped in the Arch packages and the portable builds. The portable `install.sh` now also adds a menu entry and the icon.
 
 ## 0.2.0
