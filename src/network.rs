@@ -363,18 +363,18 @@ pub fn list_shares(host: &str, creds: Option<&Creds>) -> Result<Vec<SmbShare>, S
     }
     let mut cmd = Command::new("smbclient");
     cmd.arg("-L").arg(format!("//{host}")).arg("-g");
-    let _auth;
-    match creds {
+    // Keeps the temporary credentials file alive until smbclient has run.
+    let _auth = match creds {
         Some(c) if !c.user.is_empty() => {
             let a = AuthFile::new(c, false)?;
             cmd.arg("-A").arg(&a.0);
-            _auth = Some(a);
+            Some(a)
         }
         _ => {
             cmd.arg("-N");
-            _auth = None;
+            None
         }
-    }
+    };
     let o = run_timeout(&mut cmd, None, Duration::from_secs(10))?;
     let mut shares = Vec::new();
     for line in o.stdout.lines() {

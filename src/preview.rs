@@ -25,11 +25,14 @@ pub struct ThumbKey {
     pub mode: ImgMode,
 }
 
+/// One row of an ASCII thumbnail: (character, rgb colour) per cell.
+pub type AsciiRow = Vec<(char, (u8, u8, u8))>;
+
 pub enum ThumbData {
     /// Escape sequence ready to write, and the cell size it occupies.
     Imgcat { payload: String, cols: u16, rows: u16 },
     /// Rows of (character, rgb colour).
-    Ascii(Vec<Vec<(char, (u8, u8, u8))>>),
+    Ascii(Vec<AsciiRow>),
     Error(String),
 }
 

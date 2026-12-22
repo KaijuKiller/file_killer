@@ -2463,7 +2463,7 @@ impl App {
             }
             InputKind::OpenWith(paths) => {
                 let mut parts = name.split_whitespace().map(String::from);
-                let Some(program) = parts.next() else { return None };
+                let program = parts.next()?;
                 let mut args: Vec<String> = parts.collect();
                 args.extend(paths.iter().map(|p| p.to_string_lossy().into_owned()));
                 return Some(Action::Run { program, args, cwd: self.cwd.clone() });
