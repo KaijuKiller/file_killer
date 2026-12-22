@@ -306,14 +306,10 @@ pub fn truecolor() -> bool {
 /// Nearest xterm-256 colour (6×6×6 cube or grey ramp).
 fn to_indexed(c: [u8; 3]) -> u8 {
     const LEVELS: [i32; 6] = [0, 95, 135, 175, 215, 255];
-    let near = |v: u8| -> usize {
-        (0..6).min_by_key(|&i| (LEVELS[i] - v as i32).abs()).unwrap_or(0)
-    };
+    let near = |v: u8| -> usize { (0..6).min_by_key(|&i| (LEVELS[i] - v as i32).abs()).unwrap_or(0) };
     let (r, g, b) = (near(c[0]), near(c[1]), near(c[2]));
     let cube = [LEVELS[r], LEVELS[g], LEVELS[b]];
-    let dist = |a: [i32; 3]| -> i32 {
-        (0..3).map(|i| (a[i] - c[i] as i32).pow(2)).sum()
-    };
+    let dist = |a: [i32; 3]| -> i32 { (0..3).map(|i| (a[i] - c[i] as i32).pow(2)).sum() };
     let avg = (c[0] as i32 + c[1] as i32 + c[2] as i32) / 3;
     let gi = ((avg - 8) / 10).clamp(0, 23);
     let gv = 8 + gi * 10;
@@ -412,7 +408,8 @@ mod tests {
 
     #[test]
     fn palette_file() {
-        let p = palette_from_toml("[red]\nprimary = \"#2f6fe0\"\n[bg]\nbase = \"#010203\"\nunknown = \"#ffffff\"\n").unwrap();
+        let p = palette_from_toml("[red]\nprimary = \"#2f6fe0\"\n[bg]\nbase = \"#010203\"\nunknown = \"#ffffff\"\n")
+            .unwrap();
         assert_eq!(p.accent, h(0x2f6fe0));
         assert_eq!(p.bg, h(0x010203));
         assert_eq!(p.fg, ENTROPY.fg); // missing key falls back to Entropy

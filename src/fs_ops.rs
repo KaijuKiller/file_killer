@@ -34,10 +34,7 @@ impl Entry {
         if self.is_dir {
             return String::new();
         }
-        Path::new(&self.name)
-            .extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .unwrap_or_default()
+        Path::new(&self.name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
     }
 }
 
@@ -121,14 +118,8 @@ pub fn sort_entries(v: &mut [Entry], key: SortKey, reverse: bool, dirs_first: bo
         let ord = match key {
             SortKey::Name => natural_cmp(&a.name, &b.name),
             SortKey::Size => a.size.cmp(&b.size).then_with(|| natural_cmp(&a.name, &b.name)),
-            SortKey::Modified => a
-                .modified
-                .cmp(&b.modified)
-                .then_with(|| natural_cmp(&a.name, &b.name)),
-            SortKey::Type => a
-                .extension()
-                .cmp(&b.extension())
-                .then_with(|| natural_cmp(&a.name, &b.name)),
+            SortKey::Modified => a.modified.cmp(&b.modified).then_with(|| natural_cmp(&a.name, &b.name)),
+            SortKey::Type => a.extension().cmp(&b.extension()).then_with(|| natural_cmp(&a.name, &b.name)),
         };
         if reverse {
             ord.reverse()
@@ -158,9 +149,7 @@ pub fn human_size(n: u64) -> String {
 
 pub fn format_time(t: Option<SystemTime>) -> String {
     match t {
-        Some(t) => chrono::DateTime::<chrono::Local>::from(t)
-            .format("%Y-%m-%d %H:%M")
-            .to_string(),
+        Some(t) => chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %H:%M").to_string(),
         None => "-".into(),
     }
 }
@@ -200,10 +189,7 @@ pub fn unique_dest(dir: &Path, name: &OsStr) -> PathBuf {
             let s = s.to_string_lossy().into_owned();
             // keep ".tar.gz" together
             if s.ends_with(".tar") {
-                (
-                    s.trim_end_matches(".tar").to_string(),
-                    format!(".tar.{}", e.to_string_lossy()),
-                )
+                (s.trim_end_matches(".tar").to_string(), format!(".tar.{}", e.to_string_lossy()))
             } else {
                 (s, format!(".{}", e.to_string_lossy()))
             }
@@ -280,9 +266,7 @@ pub fn which(cmd: &str) -> bool {
         .map(|paths| {
             std::env::split_paths(&paths).any(|d| {
                 let p = d.join(cmd);
-                fs::metadata(&p)
-                    .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-                    .unwrap_or(false)
+                fs::metadata(&p).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
             })
         })
         .unwrap_or(false)
@@ -324,17 +308,8 @@ pub fn owner(p: &Path) -> Option<(u32, u32)> {
 // ---------------------------------------------------------------------------
 
 pub enum JobMsg {
-    Progress {
-        label: String,
-        done: u64,
-        total: u64,
-        current: String,
-    },
-    Finished {
-        label: String,
-        errors: Vec<String>,
-        select: Option<PathBuf>,
-    },
+    Progress { label: String, done: u64, total: u64, current: String },
+    Finished { label: String, errors: Vec<String>, select: Option<PathBuf> },
 }
 
 struct Progress {
@@ -347,13 +322,7 @@ struct Progress {
 
 impl Progress {
     fn new(tx: Sender<JobMsg>, label: &str, total: u64) -> Self {
-        Progress {
-            tx,
-            label: label.to_string(),
-            done: 0,
-            total,
-            last: Instant::now(),
-        }
+        Progress { tx, label: label.to_string(), done: 0, total, last: Instant::now() }
     }
     fn add(&mut self, n: u64, current: &Path) {
         self.done += n;
@@ -363,28 +332,18 @@ impl Progress {
                 label: self.label.clone(),
                 done: self.done,
                 total: self.total.max(1),
-                current: current
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
+                current: current.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
             });
         }
     }
     fn finish(self, errors: Vec<String>, select: Option<PathBuf>) {
-        let _ = self.tx.send(JobMsg::Finished {
-            label: self.label,
-            errors,
-            select,
-        });
+        let _ = self.tx.send(JobMsg::Finished { label: self.label, errors, select });
     }
 }
 
 fn copy_file(src: &Path, dst: &Path, p: &mut Progress) -> io::Result<()> {
     let mut input = fs::File::open(src)?;
-    let mut output = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(dst)?;
+    let mut output = fs::OpenOptions::new().write(true).create_new(true).open(dst)?;
     let mut buf = vec![0u8; 1 << 20];
     loop {
         let n = input.read(&mut buf)?;
@@ -434,9 +393,7 @@ fn copy_recursive(src: &Path, dst: &Path, p: &mut Progress, errors: &mut Vec<Str
 }
 
 fn file_name_of(p: &Path) -> OsString {
-    p.file_name()
-        .map(|n| n.to_os_string())
-        .unwrap_or_else(|| OsString::from("unnamed"))
+    p.file_name().map(|n| n.to_os_string()).unwrap_or_else(|| OsString::from("unnamed"))
 }
 
 /// Copy (or move when `mv`) `sources` into `dest_dir` on a background thread.
@@ -546,11 +503,7 @@ pub fn spawn_empty_trash(tx: Sender<JobMsg>) {
 pub fn spawn_command(label: String, mut cmd: Command, select: Option<PathBuf>, tx: Sender<JobMsg>) {
     thread::spawn(move || {
         let p = Progress::new(tx, &label, 1);
-        let out = cmd
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output();
+        let out = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).output();
         let errors = match out {
             Ok(o) if o.status.success() => vec![],
             Ok(o) => {
@@ -622,11 +575,7 @@ pub fn trash_path(p: &Path) -> io::Result<()> {
     let info = trash_root().join("info");
     fs::create_dir_all(&files)?;
     fs::create_dir_all(&info)?;
-    let abs = if p.is_absolute() {
-        p.to_path_buf()
-    } else {
-        std::env::current_dir()?.join(p)
-    };
+    let abs = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir()?.join(p) };
     let base = file_name_of(&abs).to_string_lossy().into_owned();
     // Find a free name and claim it by creating the .trashinfo file atomically.
     let mut n = 1;
@@ -636,22 +585,14 @@ pub fn trash_path(p: &Path) -> io::Result<()> {
         if exists_nofollow(&files.join(&cand)) {
             continue;
         }
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(info.join(format!("{cand}.trashinfo")))
-        {
+        match fs::OpenOptions::new().write(true).create_new(true).open(info.join(format!("{cand}.trashinfo"))) {
             Ok(f) => break (cand, f),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
         }
     };
     let date = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S");
-    write!(
-        info_file,
-        "[Trash Info]\nPath={}\nDeletionDate={date}\n",
-        percent_encode(&abs)
-    )?;
+    write!(info_file, "[Trash Info]\nPath={}\nDeletionDate={date}\n", percent_encode(&abs))?;
     let target = files.join(&name);
     let res = match fs::rename(&abs, &target) {
         Ok(()) => Ok(()),
@@ -679,21 +620,16 @@ pub fn trash_path(p: &Path) -> io::Result<()> {
 /// Original location of a trashed item, from its .trashinfo file.
 pub fn trash_original_path(p: &Path) -> Option<PathBuf> {
     let s = fs::read_to_string(trash_info_path(p)).ok()?;
-    s.lines()
-        .find_map(|l| l.strip_prefix("Path="))
-        .map(percent_decode)
+    s.lines().find_map(|l| l.strip_prefix("Path=")).map(percent_decode)
 }
 
 pub fn trash_deletion_date(p: &Path) -> Option<String> {
     let s = fs::read_to_string(trash_info_path(p)).ok()?;
-    s.lines()
-        .find_map(|l| l.strip_prefix("DeletionDate="))
-        .map(|d| d.replace('T', " "))
+    s.lines().find_map(|l| l.strip_prefix("DeletionDate=")).map(|d| d.replace('T', " "))
 }
 
 pub fn restore_from_trash(p: &Path) -> io::Result<PathBuf> {
-    let orig = trash_original_path(p)
-        .ok_or_else(|| io::Error::other("no trash info for this item"))?;
+    let orig = trash_original_path(p).ok_or_else(|| io::Error::other("no trash info for this item"))?;
     let parent = orig.parent().unwrap_or(Path::new("/")).to_path_buf();
     fs::create_dir_all(&parent)?;
     let dest = unique_dest(&parent, &file_name_of(&orig));

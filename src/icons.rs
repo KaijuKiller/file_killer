@@ -33,8 +33,8 @@ const IMAGE: &[&str] = &[
 const VIDEO: &[&str] = &["mp4", "mkv", "webm", "avi", "mov", "wmv", "flv", "m4v", "mpg", "mpeg", "3gp", "ogv", "vob"];
 const AUDIO: &[&str] = &["mp3", "flac", "ogg", "oga", "wav", "m4a", "opus", "aac", "wma", "aiff", "mid", "midi", "ape"];
 const ARCHIVE: &[&str] = &[
-    "zip", "tar", "gz", "tgz", "xz", "txz", "bz2", "tbz2", "7z", "rar", "zst", "lz", "lzma", "cab", "deb", "rpm", "jar",
-    "apk", "cpio", "z",
+    "zip", "tar", "gz", "tgz", "xz", "txz", "bz2", "tbz2", "7z", "rar", "zst", "lz", "lzma", "cab", "deb", "rpm",
+    "jar", "apk", "cpio", "z",
 ];
 const DOCUMENT: &[&str] = &["doc", "docx", "odt", "rtf", "epub", "tex", "pages", "djvu", "mobi"];
 const SPREADSHEET: &[&str] = &["xls", "xlsx", "ods", "csv", "tsv", "numbers"];
@@ -42,15 +42,17 @@ const PRESENTATION: &[&str] = &["ppt", "pptx", "odp", "key"];
 const MARKUP: &[&str] = &["html", "htm", "xhtml", "xml", "xsl", "xslt", "plist", "rss", "atom"];
 const CODE: &[&str] = &[
     "rs", "py", "c", "h", "cpp", "hpp", "cc", "cxx", "js", "mjs", "ts", "jsx", "tsx", "go", "java", "kt", "rb", "php",
-    "lua", "pl", "swift", "cs", "css", "scss", "json", "toml", "yaml", "yml", "sql", "vim", "cmake", "mk", "dart", "zig",
-    "nim", "hs", "ex", "exs", "erl", "r", "jl", "scala", "vue", "svelte", "diff", "patch",
+    "lua", "pl", "swift", "cs", "css", "scss", "json", "toml", "yaml", "yml", "sql", "vim", "cmake", "mk", "dart",
+    "zig", "nim", "hs", "ex", "exs", "erl", "r", "jl", "scala", "vue", "svelte", "diff", "patch",
 ];
 /// Shell scripts share the program icon (OS10: "executable and scripts (>_)").
 const SCRIPT: &[&str] = &["sh", "bash", "zsh", "fish", "ksh", "csh", "ps1", "bat", "cmd", "command"];
-const TEXT: &[&str] = &["txt", "md", "markdown", "log", "ini", "cfg", "conf", "rst", "nfo", "org", "desktop", "service"];
+const TEXT: &[&str] =
+    &["txt", "md", "markdown", "log", "ini", "cfg", "conf", "rst", "nfo", "org", "desktop", "service"];
 const DISK: &[&str] = &["iso", "img", "dmg", "qcow2", "vdi", "vmdk", "vhd", "vhdx"];
 const FONT: &[&str] = &["ttf", "otf", "woff", "woff2", "pfb", "bdf", "pcf"];
-const CODE_NAMES: &[&str] = &["makefile", "dockerfile", "cmakelists.txt", "pkgbuild", "cargo.lock", "justfile", "rakefile"];
+const CODE_NAMES: &[&str] =
+    &["makefile", "dockerfile", "cmakelists.txt", "pkgbuild", "cargo.lock", "justfile", "rakefile"];
 const TEXT_NAMES: &[&str] = &["readme", "license", "copying", "authors", "changelog", "todo", "install"];
 
 pub fn kind_of(e: &Entry) -> Kind {
@@ -214,7 +216,14 @@ const DRIVE: ([&str; 5], [&str; 5]) = (
 fn page_glyph(kind: Kind) -> &'static [(usize, usize, &'static str, char)] {
     match kind {
         Kind::Executable => &[(1, 3, "▄", 'G'), (2, 3, "▄▀", 'G'), (3, 5, "▀▀", 'G')],
-        Kind::Markup => &[(2, 2, "▄▀", 'G'), (2, 6, "▀▄", 'G'), (3, 3, "▀", 'G'), (3, 6, "▀", 'G'), (2, 5, "╱", 'D'), (3, 4, "╱", 'D')],
+        Kind::Markup => &[
+            (2, 2, "▄▀", 'G'),
+            (2, 6, "▀▄", 'G'),
+            (3, 3, "▀", 'G'),
+            (3, 6, "▀", 'G'),
+            (2, 5, "╱", 'D'),
+            (3, 4, "╱", 'D'),
+        ],
         Kind::Code => &[(2, 2, "▄▀", 'G'), (2, 6, "▀▄", 'G'), (3, 3, "▀", 'G'), (3, 6, "▀", 'G')],
         Kind::Image => &[(2, 6, "●", 'G'), (3, 2, "▂▅▇▅▃▂", 'G')],
         Kind::Audio => &[(1, 4, "▄▄", 'G'), (2, 4, "█▀", 'G'), (3, 3, "██", 'G')],
@@ -271,7 +280,6 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-
     fn entry(name: &str, dir: bool) -> Entry {
         Entry {
             name: name.into(),
@@ -308,9 +316,24 @@ mod tests {
     #[test]
     fn kinds_look_different() {
         let kinds = [
-            Kind::Folder, Kind::Image, Kind::Video, Kind::Audio, Kind::Archive, Kind::Pdf, Kind::Document,
-            Kind::Spreadsheet, Kind::Presentation, Kind::Markup, Kind::Code, Kind::Text, Kind::Executable,
-            Kind::DiskImage, Kind::Font, Kind::Symlink, Kind::BrokenLink, Kind::Unknown,
+            Kind::Folder,
+            Kind::Image,
+            Kind::Video,
+            Kind::Audio,
+            Kind::Archive,
+            Kind::Pdf,
+            Kind::Document,
+            Kind::Spreadsheet,
+            Kind::Presentation,
+            Kind::Markup,
+            Kind::Code,
+            Kind::Text,
+            Kind::Executable,
+            Kind::DiskImage,
+            Kind::Font,
+            Kind::Symlink,
+            Kind::BrokenLink,
+            Kind::Unknown,
         ];
         for (i, a) in kinds.iter().enumerate() {
             for b in &kinds[i + 1..] {
@@ -325,8 +348,21 @@ mod tests {
         let (chars, _) = PAGE;
         let page: Vec<Vec<char>> = chars.iter().map(|r| r.chars().collect()).collect();
         for kind in [
-            Kind::Executable, Kind::Markup, Kind::Code, Kind::Image, Kind::Audio, Kind::Video, Kind::Unknown, Kind::Pdf,
-            Kind::Document, Kind::Spreadsheet, Kind::Presentation, Kind::Font, Kind::Symlink, Kind::BrokenLink, Kind::Text,
+            Kind::Executable,
+            Kind::Markup,
+            Kind::Code,
+            Kind::Image,
+            Kind::Audio,
+            Kind::Video,
+            Kind::Unknown,
+            Kind::Pdf,
+            Kind::Document,
+            Kind::Spreadsheet,
+            Kind::Presentation,
+            Kind::Font,
+            Kind::Symlink,
+            Kind::BrokenLink,
+            Kind::Text,
         ] {
             for &(row, col, text, _) in page_glyph(kind) {
                 for (i, ch) in text.chars().enumerate() {

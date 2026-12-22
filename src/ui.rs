@@ -16,8 +16,8 @@ use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{
-    Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Scrollbar, ScrollbarOrientation, ScrollbarState,
-    Table, Wrap,
+    Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Scrollbar, ScrollbarOrientation,
+    ScrollbarState, Table, Wrap,
 };
 use ratatui::Frame;
 use std::path::{Path, PathBuf};
@@ -92,7 +92,9 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     app.layout.cursor_rect = Rect::default();
     f.render_widget(Block::default().style(Style::default().bg(t.bg).fg(t.fg)), area);
 
-    let rows = Layout::vertical([Constraint::Length(3), Constraint::Min(3), Constraint::Length(1), Constraint::Length(1)]).split(area);
+    let rows =
+        Layout::vertical([Constraint::Length(3), Constraint::Min(3), Constraint::Length(1), Constraint::Length(1)])
+            .split(area);
     draw_topbar(f, app, rows[0]);
 
     let body = rows[1];
@@ -134,7 +136,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         let x = (d.pos.0 + 2).min(area.width.saturating_sub(lw));
         let r = Rect::new(x, d.pos.1.min(area.height.saturating_sub(1)), lw, 1);
         f.render_widget(Clear, r);
-        f.render_widget(Paragraph::new(label).style(Style::default().bg(t.accent).fg(t.on_accent).add_modifier(Modifier::BOLD)), r);
+        f.render_widget(
+            Paragraph::new(label).style(Style::default().bg(t.accent).fg(t.on_accent).add_modifier(Modifier::BOLD)),
+            r,
+        );
         app.image_slot = None;
     }
 
@@ -149,7 +154,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
 fn panel(f: &mut Frame, t: &Theme, title: &str, right: Option<String>, focused: bool, area: Rect) -> Rect {
     let mut blk = Block::bordered()
         .border_style(Style::default().fg(if focused { t.accent } else { t.border }))
-        .title(Span::styled(format!(" {} ", title.to_uppercase()), Style::default().fg(t.accent).add_modifier(Modifier::BOLD)))
+        .title(Span::styled(
+            format!(" {} ", title.to_uppercase()),
+            Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+        ))
         .style(Style::default().bg(t.bg).fg(t.fg));
     if let Some(r) = right {
         blk = blk.title(Line::from(Span::styled(format!(" {r} "), Style::default().fg(t.dim))).right_aligned());
@@ -248,13 +256,20 @@ fn draw_topbar(f: &mut Frame, app: &mut App, area: Rect) {
     let active = if icons_on { app.layout.icons_btn } else { app.layout.details_btn };
     let cap = Style::default().fg(t.accent).bg(t.bg);
     for (row, ch) in [(parts[0].y, "▄"), (parts[0].y + parts[0].height.saturating_sub(1), "▀")] {
-        f.render_widget(Paragraph::new(Span::styled(ch.repeat(active.width as usize), cap)), Rect::new(active.x, row, active.width, 1));
+        f.render_widget(
+            Paragraph::new(Span::styled(ch.repeat(active.width as usize), cap)),
+            Rect::new(active.x, row, active.width, 1),
+        );
     }
 
     // the red options button with a cog, always red whatever the theme
     let b = parts[1];
     let bstyle = Style::default().bg(t.options).fg(t.on_options).add_modifier(Modifier::BOLD);
-    let label = if matches!(app.modal, Modal::Options { .. } | Modal::Themes { .. }) { "⚙ Options ▾" } else { "⚙ Options" };
+    let label = if matches!(app.modal, Modal::Options { .. } | Modal::Themes { .. }) {
+        "⚙ Options ▾"
+    } else {
+        "⚙ Options"
+    };
     f.render_widget(
         Paragraph::new(label).alignment(Alignment::Center).block(Block::bordered().border_style(bstyle).style(bstyle)),
         b,
@@ -283,14 +298,19 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
         .map(|(i, it)| {
             let (icon, label, path, extra): (&str, String, Option<PathBuf>, String) = match it {
                 SideItem::Header(h) => {
-                    return ListItem::new(Line::styled(format!(" {}", h.to_uppercase()), base.fg(t.accent).add_modifier(Modifier::BOLD)));
+                    return ListItem::new(Line::styled(
+                        format!(" {}", h.to_uppercase()),
+                        base.fg(t.accent).add_modifier(Modifier::BOLD),
+                    ));
                 }
                 SideItem::Place { label, icon, path, .. } => (icon, label.clone(), Some(path.clone()), String::new()),
                 SideItem::Trash => {
                     let n = std::fs::read_dir(&trash).map(|r| r.count()).unwrap_or(0);
                     ("✕", "Trash".into(), Some(trash.clone()), if n > 0 { format!(" {n}") } else { String::new() })
                 }
-                SideItem::Network => ("⇄", "Network".into(), None, if app.scanning { format!(" {}", spinner()) } else { String::new() }),
+                SideItem::Network => {
+                    ("⇄", "Network".into(), None, if app.scanning { format!(" {}", spinner()) } else { String::new() })
+                }
                 SideItem::Mount(m) => match app.mounts.get(*m) {
                     Some(m) => ("⛁", m.label(), Some(m.path.clone()), String::new()),
                     None => ("⛁", "?".into(), None, String::new()),
@@ -358,7 +378,9 @@ fn draw_files(f: &mut Frame, app: &mut App, area: Rect) {
             "This folder is empty · right-click or F2 for New folder / New file"
         };
         f.render_widget(
-            Paragraph::new(vec![Line::raw(""), Line::styled(msg, Style::default().fg(t.muted))]).alignment(Alignment::Center).wrap(Wrap { trim: true }),
+            Paragraph::new(vec![Line::raw(""), Line::styled(msg, Style::default().fg(t.muted))])
+                .alignment(Alignment::Center)
+                .wrap(Wrap { trim: true }),
             area,
         );
         return;
@@ -383,7 +405,9 @@ fn draw_details(f: &mut Frame, app: &mut App, area: Rect) {
     let focused = app.focus == Focus::Main;
     let show_date = area.width >= DATE_MIN_TABLE_W;
     let arrow = if app.cfg.sort_reverse { " ▼" } else { " ▲" };
-    let hdr = |label: &str, key: SortKey| Cell::from(if app.cfg.sort_key == key { format!("{label}{arrow}") } else { label.to_string() });
+    let hdr = |label: &str, key: SortKey| {
+        Cell::from(if app.cfg.sort_key == key { format!("{label}{arrow}") } else { label.to_string() })
+    };
     let mut header_cells = vec![hdr("    Name", SortKey::Name), hdr("      Size", SortKey::Size)];
     if show_date {
         header_cells.push(hdr("Modified", SortKey::Modified));
@@ -392,7 +416,8 @@ fn draw_details(f: &mut Frame, app: &mut App, area: Rect) {
 
     let sel = app.table.selected();
     let target = drop_target(app);
-    let cut: std::collections::HashSet<&PathBuf> = if app.clip_cut { app.clipboard.iter().collect() } else { Default::default() };
+    let cut: std::collections::HashSet<&PathBuf> =
+        if app.clip_cut { app.clipboard.iter().collect() } else { Default::default() };
     let in_trash = app.in_trash();
     let rows: Vec<Row> = app
         .view
@@ -446,7 +471,8 @@ fn draw_details(f: &mut Frame, app: &mut App, area: Rect) {
             if e.is_dir {
                 name.push('/');
             }
-            let mut name_cell = vec![mark, Span::styled(format!("{} ", kind.glyph()), glyph_st), Span::styled(name, name_st)];
+            let mut name_cell =
+                vec![mark, Span::styled(format!("{} ", kind.glyph()), glyph_st), Span::styled(name, name_st)];
             if in_trash {
                 if let Some(o) = fs_ops::trash_original_path(&e.path) {
                     let from = o.parent().map(tilde).unwrap_or_default();
@@ -583,7 +609,8 @@ fn draw_icons(f: &mut Frame, app: &mut App, area: Rect) {
     app.icon_cols = cols;
     app.icon_rows = rows_vis;
 
-    let cut: std::collections::HashSet<&PathBuf> = if app.clip_cut { app.clipboard.iter().collect() } else { Default::default() };
+    let cut: std::collections::HashSet<&PathBuf> =
+        if app.clip_cut { app.clipboard.iter().collect() } else { Default::default() };
     let target = drop_target(app);
     let mut tiles = Vec::new();
     let mut cursor = Rect::default();
@@ -605,7 +632,13 @@ fn draw_icons(f: &mut Frame, app: &mut App, area: Rect) {
             let marked = app.marked.contains(&e.path);
             let is_cut = cut.contains(&e.path);
             let is_target = target.as_ref() == Some(&e.path);
-            let tile_bg = if is_target { t.raised } else if selected { t.select } else { t.bg };
+            let tile_bg = if is_target {
+                t.raised
+            } else if selected {
+                t.select
+            } else {
+                t.bg
+            };
             let base = Style::default().bg(tile_bg);
             f.render_widget(Block::default().style(base), r);
 
@@ -640,10 +673,16 @@ fn draw_icons(f: &mut Frame, app: &mut App, area: Rect) {
             }
             f.render_widget(Paragraph::new(lines).alignment(Alignment::Center).style(base), r);
             if marked {
-                f.render_widget(Paragraph::new(Span::styled("●", base.fg(t.bright).add_modifier(Modifier::BOLD))), Rect::new(r.x, r.y, 1, 1));
+                f.render_widget(
+                    Paragraph::new(Span::styled("●", base.fg(t.bright).add_modifier(Modifier::BOLD))),
+                    Rect::new(r.x, r.y, 1, 1),
+                );
             }
             if e.is_symlink && r.width > 2 {
-                f.render_widget(Paragraph::new(Span::styled("↪", base.fg(t.mid).add_modifier(Modifier::BOLD))), Rect::new(r.x + r.width - 2, r.y, 1, 1));
+                f.render_widget(
+                    Paragraph::new(Span::styled("↪", base.fg(t.mid).add_modifier(Modifier::BOLD))),
+                    Rect::new(r.x + r.width - 2, r.y, 1, 1),
+                );
             }
             if selected {
                 cursor = r;
@@ -697,9 +736,14 @@ fn draw_network(f: &mut Frame, app: &mut App, area: Rect) {
             let line = match r {
                 NetRow::Rescan => Line::from(vec![
                     Span::styled(" ⟳ ", c(t.accent)),
-                    Span::styled(if app.scanning { format!("Scanning {}", spinner()) } else { "Rescan local network".into() }, base),
+                    Span::styled(
+                        if app.scanning { format!("Scanning {}", spinner()) } else { "Rescan local network".into() },
+                        base,
+                    ),
                 ]),
-                NetRow::Connect => Line::from(vec![Span::styled(" + ", c(t.accent)), Span::styled("Connect to server…", base)]),
+                NetRow::Connect => {
+                    Line::from(vec![Span::styled(" + ", c(t.accent)), Span::styled("Connect to server…", base)])
+                }
                 NetRow::Mounted(i) => {
                     let m = &app.mounts[*i];
                     Line::from(vec![
@@ -713,7 +757,10 @@ fn draw_network(f: &mut Frame, app: &mut App, area: Rect) {
                     Line::from(vec![
                         Span::styled(" ▣ ", c(t.accent)),
                         Span::styled(h.label(), base.add_modifier(Modifier::BOLD)),
-                        Span::styled(if h.share_status.is_empty() { String::new() } else { format!(" · {}", h.share_status) }, c(t.muted)),
+                        Span::styled(
+                            if h.share_status.is_empty() { String::new() } else { format!(" · {}", h.share_status) },
+                            c(t.muted),
+                        ),
                     ])
                 }
                 NetRow::Share(hi, si) => {
@@ -721,12 +768,16 @@ fn draw_network(f: &mut Frame, app: &mut App, area: Rect) {
                     let s = &h.shares[*si];
                     let mounted = app.mounts.iter().any(|m| {
                         m.share.eq_ignore_ascii_case(&s.name)
-                            && (m.host.eq_ignore_ascii_case(&h.addr) || h.name.as_deref().is_some_and(|n| m.host.eq_ignore_ascii_case(n)))
+                            && (m.host.eq_ignore_ascii_case(&h.addr)
+                                || h.name.as_deref().is_some_and(|n| m.host.eq_ignore_ascii_case(n)))
                     });
                     Line::from(vec![
                         Span::styled("     ▸ ", c(t.mid)),
                         Span::styled(s.name.clone(), base),
-                        Span::styled(if s.comment.is_empty() { String::new() } else { format!(" · {}", s.comment) }, c(t.dim)),
+                        Span::styled(
+                            if s.comment.is_empty() { String::new() } else { format!(" · {}", s.comment) },
+                            c(t.dim),
+                        ),
                         Span::styled(if mounted { " · ● mounted" } else { "" }, c(t.ok)),
                     ])
                 }
@@ -742,7 +793,10 @@ fn draw_network(f: &mut Frame, app: &mut App, area: Rect) {
 // ---------------------------------------------------------------------------
 
 fn kv(t: &Theme, k: &str, v: String) -> Line<'static> {
-    Line::from(vec![Span::styled(format!(" {k}  "), Style::default().fg(t.dim)), Span::styled(v, Style::default().fg(t.fg))])
+    Line::from(vec![
+        Span::styled(format!(" {k}  "), Style::default().fg(t.dim)),
+        Span::styled(v, Style::default().fg(t.fg)),
+    ])
 }
 
 fn yes(b: bool) -> &'static str {
@@ -760,11 +814,17 @@ fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
 
     if app.main_view == MainView::Network {
         let key = |k: &str, v: &str| {
-            Line::from(vec![Span::styled(format!("{k} "), Style::default().fg(t.accent).add_modifier(Modifier::BOLD)), Span::styled(v.to_string(), Style::default().fg(t.dim))])
+            Line::from(vec![
+                Span::styled(format!("{k} "), Style::default().fg(t.accent).add_modifier(Modifier::BOLD)),
+                Span::styled(v.to_string(), Style::default().fg(t.dim)),
+            ])
         };
         let lines = vec![
             Line::raw(""),
-            Line::styled("Hosts with SMB (ports 445/139) open on the local network, with their shares.", Style::default().fg(t.fg)),
+            Line::styled(
+                "Hosts with SMB (ports 445/139) open on the local network, with their shares.",
+                Style::default().fg(t.fg),
+            ),
             Line::raw(""),
             key("⏎", "on a host: log in and list its shares"),
             key("⏎", "on a share: log in and mount it"),
@@ -786,13 +846,20 @@ fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
 
     let Some(e) = app.current().cloned() else { return };
     let kind = icons::kind_of(&e);
-    let mut info = vec![Line::styled(format!(" {}{}", e.name, if e.is_dir { "/" } else { "" }), Style::default().fg(t.fg).add_modifier(Modifier::BOLD))];
+    let mut info = vec![Line::styled(
+        format!(" {}{}", e.name, if e.is_dir { "/" } else { "" }),
+        Style::default().fg(t.fg).add_modifier(Modifier::BOLD),
+    )];
     info.push(kv(&t, "Type", kind.label().to_string()));
     if !e.is_dir {
         info.push(kv(&t, "Size", fs_ops::human_size(e.size)));
     }
     info.push(kv(&t, "Modified", fs_ops::format_time(e.modified)));
-    info.push(kv(&t, "Perms", format!("{} ({:o})", fs_ops::format_mode(e.mode, e.is_dir, e.is_symlink), e.mode & 0o7777)));
+    info.push(kv(
+        &t,
+        "Perms",
+        format!("{} ({:o})", fs_ops::format_mode(e.mode, e.is_dir, e.is_symlink), e.mode & 0o7777),
+    ));
     if e.is_symlink {
         let target = std::fs::read_link(&e.path).map(|p| p.display().to_string()).unwrap_or_default();
         info.push(kv(&t, "Link", target));
@@ -810,7 +877,9 @@ fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
     let parts = Layout::vertical([Constraint::Min(1), Constraint::Length(info_h)]).split(inner);
     let vis = parts[0];
     f.render_widget(
-        Paragraph::new(info).wrap(Wrap { trim: true }).block(Block::default().borders(Borders::TOP).border_style(Style::default().fg(t.border))),
+        Paragraph::new(info)
+            .wrap(Wrap { trim: true })
+            .block(Block::default().borders(Borders::TOP).border_style(Style::default().fg(t.border))),
         parts[1],
     );
     if vis.height == 0 || vis.width == 0 {
@@ -818,9 +887,14 @@ fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
     }
 
     if is_img {
-        let key = ThumbKey { path: e.path.clone(), cols: vis.width, rows: vis.height, mode: img_mode.expect("checked") };
+        let key =
+            ThumbKey { path: e.path.clone(), cols: vis.width, rows: vis.height, mode: img_mode.expect("checked") };
         if !app.thumb_ready(&key) {
-            f.render_widget(Paragraph::new(Line::styled(format!("{} loading thumbnail", spinner()), Style::default().fg(t.muted))).alignment(Alignment::Center), vis);
+            f.render_widget(
+                Paragraph::new(Line::styled(format!("{} loading thumbnail", spinner()), Style::default().fg(t.muted)))
+                    .alignment(Alignment::Center),
+                vis,
+            );
             return;
         }
         let th = app.thumb.as_ref().expect("ready");
@@ -829,7 +903,15 @@ fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
             ThumbData::Ascii(rows) => {
                 let lines: Vec<Line> = rows
                     .iter()
-                    .map(|r| Line::from(r.iter().map(|(c, (red, g, b))| Span::styled(c.to_string(), Style::default().fg(Color::Rgb(*red, *g, *b)))).collect::<Vec<_>>()))
+                    .map(|r| {
+                        Line::from(
+                            r.iter()
+                                .map(|(c, (red, g, b))| {
+                                    Span::styled(c.to_string(), Style::default().fg(Color::Rgb(*red, *g, *b)))
+                                })
+                                .collect::<Vec<_>>(),
+                        )
+                    })
                     .collect();
                 f.render_widget(Paragraph::new(lines).alignment(Alignment::Center), vis);
             }
@@ -841,9 +923,12 @@ fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
             }
             ThumbData::Error(err) => {
                 f.render_widget(
-                    Paragraph::new(vec![Line::styled("Can't show this image", Style::default().fg(t.bright)), Line::styled(err.clone(), Style::default().fg(t.muted))])
-                        .wrap(Wrap { trim: true })
-                        .alignment(Alignment::Center),
+                    Paragraph::new(vec![
+                        Line::styled("Can't show this image", Style::default().fg(t.bright)),
+                        Line::styled(err.clone(), Style::default().fg(t.muted)),
+                    ])
+                    .wrap(Wrap { trim: true })
+                    .alignment(Alignment::Center),
                     vis,
                 );
             }
@@ -859,22 +944,35 @@ fn draw_preview(f: &mut Frame, app: &mut App, area: Rect) {
             let mut lines: Vec<Line> = vec![Line::raw("")];
             lines.extend(art_lines(&t, Kind::Folder, t.bg, false));
             lines.push(Line::raw(""));
-            lines.push(Line::styled(format!("{items} item{}", if items == 1 { "" } else { "s" }), Style::default().fg(t.dim)));
+            lines.push(Line::styled(
+                format!("{items} item{}", if items == 1 { "" } else { "s" }),
+                Style::default().fg(t.dim),
+            ));
             f.render_widget(Paragraph::new(lines).alignment(Alignment::Center), vis);
         }
         PreviewInfo::Text(lines) => {
-            let text: Vec<Line> = lines.into_iter().take(vis.height as usize).map(|l| Line::styled(l, Style::default().fg(t.dim))).collect();
+            let text: Vec<Line> = lines
+                .into_iter()
+                .take(vis.height as usize)
+                .map(|l| Line::styled(l, Style::default().fg(t.dim)))
+                .collect();
             f.render_widget(Paragraph::new(text), vis);
         }
         PreviewInfo::Binary => {
             f.render_widget(
-                Paragraph::new(vec![Line::raw(""), Line::styled("Binary file · no preview", Style::default().fg(t.muted))]).alignment(Alignment::Center),
+                Paragraph::new(vec![
+                    Line::raw(""),
+                    Line::styled("Binary file · no preview", Style::default().fg(t.muted)),
+                ])
+                .alignment(Alignment::Center),
                 vis,
             );
         }
         PreviewInfo::Unreadable(err) => {
             f.render_widget(
-                Paragraph::new(vec![Line::raw(""), Line::styled(err, Style::default().fg(t.bright))]).alignment(Alignment::Center).wrap(Wrap { trim: true }),
+                Paragraph::new(vec![Line::raw(""), Line::styled(err, Style::default().fg(t.bright))])
+                    .alignment(Alignment::Center)
+                    .wrap(Wrap { trim: true }),
                 vis,
             );
         }
@@ -913,7 +1011,11 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
             Span::styled(format!(" {pct:.0}% {}", j.current), base),
         ])
     } else if let Some(d) = app.drag.as_ref().filter(|d| d.active) {
-        let what = if d.paths.len() == 1 { format!("'{}'", folder_name(&d.paths[0])) } else { format!("{} items", d.paths.len()) };
+        let what = if d.paths.len() == 1 {
+            format!("'{}'", folder_name(&d.paths[0]))
+        } else {
+            format!("{} items", d.paths.len())
+        };
         let text = match &d.target {
             Some(dest) if *dest == fs_ops::trash_files_dir() => format!(" Release to move {what} to the trash"),
             Some(dest) => format!(" Release to move, copy or link {what} into {}", folder_name(dest)),
@@ -921,7 +1023,10 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
         };
         Line::from(Span::styled(text, base.add_modifier(Modifier::BOLD)))
     } else if let Some((msg, err, _)) = &app.status {
-        Line::from(Span::styled(format!(" {msg}"), if *err { base.fg(t.error).add_modifier(Modifier::BOLD) } else { base }))
+        Line::from(Span::styled(
+            format!(" {msg}"),
+            if *err { base.fg(t.error).add_modifier(Modifier::BOLD) } else { base },
+        ))
     } else if !app.filter.is_empty() {
         Line::from(Span::styled(format!(" filter: {} · Esc clears it", app.filter), base.add_modifier(Modifier::BOLD)))
     } else {
@@ -935,8 +1040,26 @@ fn draw_status(f: &mut Frame, app: &mut App, area: Rect) {
 fn draw_prompt(f: &mut Frame, app: &mut App, area: Rect) {
     let t = app.theme();
     let hints: &[(&str, &str)] = match (app.focus, app.main_view) {
-        (Focus::Sidebar, _) => &[("↑↓", "Move"), ("Enter", "Open"), ("u", "Unmount"), ("Del", "Remove bookmark"), ("Tab", "Files"), ("o", "Options"), ("F1", "Help"), ("q", "Quit")],
-        (_, MainView::Network) => &[("Enter", "Log in / Mount"), ("r", "Rescan"), ("u", "Unmount"), ("Esc", "Back"), ("Tab", "Sidebar"), ("o", "Options"), ("F1", "Help"), ("q", "Quit")],
+        (Focus::Sidebar, _) => &[
+            ("↑↓", "Move"),
+            ("Enter", "Open"),
+            ("u", "Unmount"),
+            ("Del", "Remove bookmark"),
+            ("Tab", "Files"),
+            ("o", "Options"),
+            ("F1", "Help"),
+            ("q", "Quit"),
+        ],
+        (_, MainView::Network) => &[
+            ("Enter", "Log in / Mount"),
+            ("r", "Rescan"),
+            ("u", "Unmount"),
+            ("Esc", "Back"),
+            ("Tab", "Sidebar"),
+            ("o", "Options"),
+            ("F1", "Help"),
+            ("q", "Quit"),
+        ],
         _ => &[
             ("F1", "Help"),
             ("F2", "Menu"),
@@ -977,7 +1100,10 @@ fn popup(f: &mut Frame, t: &Theme, title: &str, rect: Rect, border: Color) -> Re
     f.render_widget(Clear, rect);
     let blk = Block::bordered()
         .border_style(Style::default().fg(border).bg(t.surface))
-        .title(Span::styled(format!(" {title} "), Style::default().fg(border).bg(t.surface).add_modifier(Modifier::BOLD)))
+        .title(Span::styled(
+            format!(" {title} "),
+            Style::default().fg(border).bg(t.surface).add_modifier(Modifier::BOLD),
+        ))
         .style(Style::default().bg(t.surface).fg(t.fg));
     let inner = blk.inner(rect);
     f.render_widget(blk, rect);
@@ -1033,7 +1159,16 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
             let shown: String = chars.iter().skip(start).take(fw).collect();
             let field = Rect::new(inner.x + 1, inner.y + 1, inner.width.saturating_sub(2), 1);
             f.render_widget(Paragraph::new(shown).style(Style::default().bg(t.raised).fg(t.fg)), field);
-            hint_line(f, &t, inner, if matches!(app.modal, Modal::Input { kind: InputKind::GoTo, .. }) { "⏎ go · Tab complete · Esc cancel" } else { "⏎ confirm · Esc cancel" });
+            hint_line(
+                f,
+                &t,
+                inner,
+                if matches!(app.modal, Modal::Input { kind: InputKind::GoTo, .. }) {
+                    "⏎ go · Tab complete · Esc cancel"
+                } else {
+                    "⏎ confirm · Esc cancel"
+                },
+            );
             f.set_cursor_position((field.x + (input.cursor - start) as u16, field.y));
         }
         Modal::Confirm { title, message, yes, sel, .. } => {
@@ -1041,7 +1176,9 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
             rect = centered(62, msg_lines + 7, area);
             let inner = popup(f, &t, title, rect, t.accent);
             f.render_widget(
-                Paragraph::new(message.clone()).style(Style::default().bg(t.surface).fg(t.fg)).wrap(Wrap { trim: true }),
+                Paragraph::new(message.clone())
+                    .style(Style::default().bg(t.surface).fg(t.fg))
+                    .wrap(Wrap { trim: true }),
                 Rect::new(inner.x + 1, inner.y + 1, inner.width.saturating_sub(2), msg_lines),
             );
             let by = inner.y + inner.height.saturating_sub(3);
@@ -1092,7 +1229,10 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
             }
             if list.is_empty() {
                 f.render_widget(
-                    Paragraph::new(Span::styled(" Nothing matches · Esc closes", Style::default().fg(t.muted).bg(t.surface))),
+                    Paragraph::new(Span::styled(
+                        " Nothing matches · Esc closes",
+                        Style::default().fg(t.muted).bg(t.surface),
+                    )),
                     Rect::new(inner.x, inner.y + 2, inner.width, 1),
                 );
             }
@@ -1113,7 +1253,11 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
                     "OFF" => vec![Span::styled("○ off", sf.fg(t.muted))],
                     "" => vec![],
                     v if i == 1 => vec![Span::styled(format!("{v} ▸"), sf.fg(t.bright))],
-                    v => vec![Span::styled("◂ ", sf.fg(t.mid)), Span::styled(v.to_string(), sf.fg(t.bright)), Span::styled(" ▸", sf.fg(t.mid))],
+                    v => vec![
+                        Span::styled("◂ ", sf.fg(t.mid)),
+                        Span::styled(v.to_string(), sf.fg(t.bright)),
+                        Span::styled(" ▸", sf.fg(t.mid)),
+                    ],
                 };
                 f.render_widget(Paragraph::new(menu_row(&t, label, right, inner.width, i == *sel)), r);
                 items.push((r, i));
@@ -1130,7 +1274,10 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
                 let pal = theme::Theme::new(i, &theme::named_palette(i), t.truecolor);
                 let mut spans = vec![Span::styled(format!(" {} ", if selected { "●" } else { "○" }), st)];
                 for c in [pal.bright, pal.accent, pal.mid, pal.bar, pal.select] {
-                    spans.push(Span::styled("██", Style::default().fg(c).bg(if selected { t.accent } else { t.surface })));
+                    spans.push(Span::styled(
+                        "██",
+                        Style::default().fg(c).bg(if selected { t.accent } else { t.surface }),
+                    ));
                 }
                 spans.push(Span::styled(format!("  {name:<9} "), st));
                 let pad = (inner.width as usize).saturating_sub(26 + blurb.chars().count());
@@ -1157,7 +1304,10 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
                 f.render_widget(
                     Paragraph::new(Span::styled(
                         format!(" {label:<9}"),
-                        Style::default().bg(t.surface).fg(if focused { t.accent } else { t.dim }).add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .bg(t.surface)
+                            .fg(if focused { t.accent } else { t.dim })
+                            .add_modifier(Modifier::BOLD),
                     )),
                     Rect::new(inner.x, y, 11, 1),
                 );
@@ -1168,7 +1318,11 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
                 let cur = form.fields[i].cursor;
                 let start = cur.saturating_sub(fw.saturating_sub(1));
                 let shown: String = shown.chars().skip(start).take(fw).collect();
-                let st = if focused { Style::default().bg(t.select).fg(t.fg) } else { Style::default().bg(t.raised).fg(t.fg) };
+                let st = if focused {
+                    Style::default().bg(t.select).fg(t.fg)
+                } else {
+                    Style::default().bg(t.raised).fg(t.fg)
+                };
                 f.render_widget(Paragraph::new(shown).style(st), field);
                 items.push((field, i));
                 if focused {
@@ -1176,7 +1330,10 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
                 }
             }
             f.render_widget(
-                Paragraph::new(Span::styled(" Leave Username empty for guest access.", Style::default().fg(t.muted).bg(t.surface))),
+                Paragraph::new(Span::styled(
+                    " Leave Username empty for guest access.",
+                    Style::default().fg(t.muted).bg(t.surface),
+                )),
                 Rect::new(inner.x, inner.y + inner.height.saturating_sub(2), inner.width, 1),
             );
             hint_line(f, &t, inner, "Tab next field · ⏎ connect · Esc cancel");
@@ -1189,9 +1346,17 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
             let inner = popup(f, &t, "Properties", rect, t.accent);
             let text: Vec<Line> = lines
                 .iter()
-                .map(|(k, v)| Line::from(vec![Span::styled(format!(" {k:>13}  "), dim), Span::styled(v.clone(), Style::default().fg(t.fg).bg(t.surface))]))
+                .map(|(k, v)| {
+                    Line::from(vec![
+                        Span::styled(format!(" {k:>13}  "), dim),
+                        Span::styled(v.clone(), Style::default().fg(t.fg).bg(t.surface)),
+                    ])
+                })
                 .collect();
-            f.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }).style(Style::default().bg(t.surface)), inner);
+            f.render_widget(
+                Paragraph::new(text).wrap(Wrap { trim: false }).style(Style::default().bg(t.surface)),
+                inner,
+            );
             hint_line(f, &t, inner, "p change permissions · Esc close");
         }
         Modal::Menu { items: mitems, sel, x, y } => {
@@ -1213,7 +1378,11 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
                 }
                 let r = Rect::new(inner.x, inner.y + i as u16, inner.width, 1);
                 if *action == MenuAction::Separator {
-                    f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::default().bg(t.surface).fg(t.border)), r);
+                    f.render_widget(
+                        Paragraph::new("─".repeat(inner.width as usize))
+                            .style(Style::default().bg(t.surface).fg(t.border)),
+                        r,
+                    );
                 } else {
                     let selected = i == *sel;
                     let destructive = matches!(action, MenuAction::Delete | MenuAction::EmptyTrash);
@@ -1234,17 +1403,26 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
                 .iter()
                 .map(|(k, v)| {
                     if k.is_empty() {
-                        Line::styled(format!(" {}", v.to_uppercase()), Style::default().fg(t.accent).add_modifier(Modifier::BOLD))
+                        Line::styled(
+                            format!(" {}", v.to_uppercase()),
+                            Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+                        )
                     } else {
                         Line::from(vec![
-                            Span::styled(format!("   {k:<32}"), Style::default().fg(t.bright).add_modifier(Modifier::BOLD)),
+                            Span::styled(
+                                format!("   {k:<32}"),
+                                Style::default().fg(t.bright).add_modifier(Modifier::BOLD),
+                            ),
                             Span::styled(v.to_string(), Style::default().fg(t.fg)),
                         ])
                     }
                 })
                 .collect();
             let body = Rect::new(inner.x, inner.y, inner.width, inner.height.saturating_sub(1));
-            f.render_widget(Paragraph::new(Text::from(lines)).scroll((*scroll, 0)).style(Style::default().bg(t.surface)), body);
+            f.render_widget(
+                Paragraph::new(Text::from(lines)).scroll((*scroll, 0)).style(Style::default().bg(t.surface)),
+                body,
+            );
             hint_line(f, &t, inner, "↑↓ scroll · Esc close");
         }
         Modal::Message { title, text, error } => {

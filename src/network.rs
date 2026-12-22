@@ -63,10 +63,7 @@ impl MountedShare {
 pub enum NetMsg {
     Status(String),
     Host(SmbHost),
-    Shares {
-        addr: String,
-        result: Result<Vec<SmbShare>, String>,
-    },
+    Shares { addr: String, result: Result<Vec<SmbShare>, String> },
     ScanDone,
     Mounted(Result<MountedShare, String>),
     Unmounted(Result<PathBuf, String>),
@@ -141,12 +138,8 @@ impl AuthFile {
             std::process::id(),
             AUTH_COUNTER.fetch_add(1, Ordering::SeqCst)
         ));
-        let mut f = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&path)
-            .map_err(|e| e.to_string())?;
+        let mut f =
+            fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path).map_err(|e| e.to_string())?;
         let body = if cifs {
             format!("username={}\npassword={}\ndomain={}\n", c.user, c.password, c.domain)
         } else {
@@ -164,10 +157,7 @@ impl Drop for AuthFile {
 }
 
 fn last_line(s: &str) -> String {
-    s.lines()
-        .map(str::trim).rfind(|l| !l.is_empty())
-        .unwrap_or("")
-        .to_string()
+    s.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("").to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -229,11 +219,8 @@ fn avahi_hosts() -> HashMap<Ipv4Addr, String> {
     if !which("avahi-browse") {
         return map;
     }
-    let Ok(o) = run_timeout(
-        Command::new("avahi-browse").args(["-tprk", "_smb._tcp"]),
-        None,
-        Duration::from_secs(4),
-    ) else {
+    let Ok(o) = run_timeout(Command::new("avahi-browse").args(["-tprk", "_smb._tcp"]), None, Duration::from_secs(4))
+    else {
         return map;
     };
     for line in o.stdout.lines() {
@@ -251,14 +238,18 @@ fn avahi_hosts() -> HashMap<Ipv4Addr, String> {
 
 fn resolve_name(ip: Ipv4Addr) -> Option<String> {
     if which("getent") {
-        if let Ok(o) = run_timeout(Command::new("getent").args(["hosts", &ip.to_string()]), None, Duration::from_secs(1)) {
+        if let Ok(o) =
+            run_timeout(Command::new("getent").args(["hosts", &ip.to_string()]), None, Duration::from_secs(1))
+        {
             if let Some(n) = o.stdout.split_whitespace().nth(1) {
                 return Some(n.to_string());
             }
         }
     }
     if which("nmblookup") {
-        if let Ok(o) = run_timeout(Command::new("nmblookup").args(["-A", &ip.to_string()]), None, Duration::from_secs(2)) {
+        if let Ok(o) =
+            run_timeout(Command::new("nmblookup").args(["-A", &ip.to_string()]), None, Duration::from_secs(2))
+        {
             for l in o.stdout.lines() {
                 if l.contains("<00>") && !l.contains("<GROUP>") {
                     if let Some(n) = l.split_whitespace().next() {
@@ -284,11 +275,7 @@ pub fn start_scan(tx: Sender<NetMsg>) {
                 candidates.push(Ipv4Addr::from(base + i));
             }
         }
-        let desc = nets
-            .iter()
-            .map(|(n, p)| format!("{n}/{p}"))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let desc = nets.iter().map(|(n, p)| format!("{n}/{p}")).collect::<Vec<_>>().join(", ");
         let _ = tx.send(NetMsg::Status(if nets.is_empty() {
             "No IPv4 network found; checking mDNS only…".into()
         } else {
@@ -323,7 +310,8 @@ pub fn start_scan(tx: Sender<NetMsg>) {
         hosts.sort();
 
         if hosts.is_empty() {
-            let _ = tx.send(NetMsg::Status("No SMB servers found. Use \"Connect to server…\" to enter an address.".into()));
+            let _ =
+                tx.send(NetMsg::Status("No SMB servers found. Use \"Connect to server…\" to enter an address.".into()));
             let _ = tx.send(NetMsg::ScanDone);
             return;
         }
@@ -380,10 +368,7 @@ pub fn list_shares(host: &str, creds: Option<&Creds>) -> Result<Vec<SmbShare>, S
     for line in o.stdout.lines() {
         let f: Vec<&str> = line.splitn(3, '|').collect();
         if f.len() >= 2 && f[0] == "Disk" && !f[1].ends_with('$') {
-            shares.push(SmbShare {
-                name: f[1].to_string(),
-                comment: f.get(2).unwrap_or(&"").to_string(),
-            });
+            shares.push(SmbShare { name: f[1].to_string(), comment: f.get(2).unwrap_or(&"").to_string() });
         }
     }
     if shares.is_empty() && !o.status.success() {
@@ -433,9 +418,7 @@ fn gio_local_path(uri: &str, host: &str, share: &str) -> Option<PathBuf> {
 }
 
 fn sanitize(s: &str) -> String {
-    s.chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == '.' { c } else { '_' })
-        .collect()
+    s.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '.' { c } else { '_' }).collect()
 }
 
 pub fn mount_share(host: &str, share: &str, c: &Creds) -> Result<MountedShare, String> {
@@ -459,24 +442,23 @@ pub fn mount_share(host: &str, share: &str, c: &Creds) -> Result<MountedShare, S
                 let already = o.stderr.to_lowercase().contains("already mounted");
                 if o.status.success() || already {
                     if let Some(path) = gio_local_path(&uri, host, share) {
-                        return Ok(MountedShare {
-                            host: host.into(),
-                            share: share.into(),
-                            path,
-                            via_gio: true,
-                        });
+                        return Ok(MountedShare { host: host.into(), share: share.into(), path, via_gio: true });
                     }
                     errors.push("gio: mounted, but no local path (is gvfs-fuse running?)".to_string());
                 } else {
                     let msg = last_line(&o.stderr);
-                    errors.push(format!("gio: {}", if msg.is_empty() { o.status.to_string() } else { msg.trim_start_matches("gio: ").to_string() }));
+                    errors.push(format!(
+                        "gio: {}",
+                        if msg.is_empty() { o.status.to_string() } else { msg.trim_start_matches("gio: ").to_string() }
+                    ));
                 }
             }
             Err(e) => errors.push(format!("gio: {e}")),
         }
     }
 
-    let has_cifs = which("mount.cifs") || Path::new("/sbin/mount.cifs").exists() || Path::new("/usr/sbin/mount.cifs").exists();
+    let has_cifs =
+        which("mount.cifs") || Path::new("/sbin/mount.cifs").exists() || Path::new("/usr/sbin/mount.cifs").exists();
     if has_cifs {
         let mp = dirs::data_local_dir()
             .unwrap_or_else(std::env::temp_dir)
@@ -497,25 +479,21 @@ pub fn mount_share(host: &str, share: &str, c: &Creds) -> Result<MountedShare, S
             c.args(["-n", "mount"]);
             c
         };
-        cmd.args(["-t", "cifs"])
-            .arg(format!("//{host}/{share}"))
-            .arg(&mp)
-            .args(["-o", &opts]);
+        cmd.args(["-t", "cifs"]).arg(format!("//{host}/{share}")).arg(&mp).args(["-o", &opts]);
         match run_timeout(&mut cmd, None, Duration::from_secs(30)) {
             Ok(o) if o.status.success() => {
-                return Ok(MountedShare {
-                    host: host.into(),
-                    share: share.into(),
-                    path: mp,
-                    via_gio: false,
-                })
+                return Ok(MountedShare { host: host.into(), share: share.into(), path: mp, via_gio: false })
             }
             Ok(o) => {
                 let _ = fs::remove_dir(&mp);
                 let msg = last_line(&o.stderr);
                 errors.push(format!(
                     "mount.cifs: {}",
-                    if msg.contains("password is required") { "needs root (sudo without password not available)".into() } else { msg }
+                    if msg.contains("password is required") {
+                        "needs root (sudo without password not available)".into()
+                    } else {
+                        msg
+                    }
                 ));
             }
             Err(e) => {
@@ -582,12 +560,7 @@ pub fn existing_mounts() -> Vec<MountedShare> {
                 let mut parts = src.splitn(2, '/');
                 let host = parts.next().unwrap_or("").to_string();
                 let share = parts.next().unwrap_or("").to_string();
-                out.push(MountedShare {
-                    host,
-                    share,
-                    path: PathBuf::from(f[1].replace("\\040", " ")),
-                    via_gio: false,
-                });
+                out.push(MountedShare { host, share, path: PathBuf::from(f[1].replace("\\040", " ")), via_gio: false });
             }
         }
     }
@@ -622,10 +595,7 @@ pub fn parse_smb_address(s: &str) -> Option<(String, Option<String>)> {
     if host.is_empty() {
         return None;
     }
-    let share = parts
-        .next()
-        .map(|x| x.trim_matches('/').to_string())
-        .filter(|x| !x.is_empty());
+    let share = parts.next().map(|x| x.trim_matches('/').to_string()).filter(|x| !x.is_empty());
     Some((host, share))
 }
 

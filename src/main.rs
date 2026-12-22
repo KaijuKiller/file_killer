@@ -95,7 +95,9 @@ fn draw(terminal: &mut Term, app: &mut App) -> io::Result<()> {
             terminal.draw(|f| ui::draw(f, app))?;
         }
         if let Some((rect, key)) = &want {
-            if let Some(preview::ThumbData::Imgcat { payload, .. }) = app.thumb.as_ref().filter(|t| &t.key == key).map(|t| &t.data) {
+            if let Some(preview::ThumbData::Imgcat { payload, .. }) =
+                app.thumb.as_ref().filter(|t| &t.key == key).map(|t| &t.data)
+            {
                 let out = terminal.backend_mut();
                 execute!(out, SavePosition, MoveTo(rect.x, rect.y))?;
                 out.write_all(payload.as_bytes())?;

@@ -11,8 +11,8 @@ use ratatui::widgets::{ListState, TableState};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Component, Path, PathBuf};
 use std::os::unix::process::CommandExt;
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -133,10 +133,17 @@ pub enum ConfirmAction {
 
 #[derive(Clone)]
 pub enum CredTarget {
-    ListShares { host: String },
-    Mount { host: String, share: String },
+    ListShares {
+        host: String,
+    },
+    Mount {
+        host: String,
+        share: String,
+    },
     /// Mount, with the share name typed by the user.
-    MountAsk { host: String },
+    MountAsk {
+        host: String,
+    },
 }
 
 pub struct CredForm {
@@ -174,12 +181,17 @@ pub enum MenuAction {
     NewFolder,
     NewFile,
     Symlink,
-    Compress { zip: bool },
+    Compress {
+        zip: bool,
+    },
     Extract,
     Bookmark(PathBuf),
     Properties(PathBuf),
     /// Terminal in `dir`: a new terminal window when `window`, else a shell inside file_killer.
-    Terminal { dir: PathBuf, window: bool },
+    Terminal {
+        dir: PathBuf,
+        window: bool,
+    },
     PasteInto(PathBuf),
     CopyPath(Vec<PathBuf>),
     ToggleView,
@@ -187,9 +199,18 @@ pub enum MenuAction {
     /// A divider line; not selectable.
     Separator,
     /// Drop menu: move / copy / link dragged items into a folder, or trash them.
-    DropMove { paths: Vec<PathBuf>, dest: PathBuf },
-    DropCopy { paths: Vec<PathBuf>, dest: PathBuf },
-    DropLink { paths: Vec<PathBuf>, dest: PathBuf },
+    DropMove {
+        paths: Vec<PathBuf>,
+        dest: PathBuf,
+    },
+    DropCopy {
+        paths: Vec<PathBuf>,
+        dest: PathBuf,
+    },
+    DropLink {
+        paths: Vec<PathBuf>,
+        dest: PathBuf,
+    },
     DropTrash(Vec<PathBuf>),
     Cancel,
     GoTo,
@@ -210,18 +231,50 @@ pub enum MenuAction {
 
 pub enum Modal {
     None,
-    Input { kind: InputKind, title: String, input: Input },
+    Input {
+        kind: InputKind,
+        title: String,
+        input: Input,
+    },
     /// `title` asks the question, `yes` names the action (F5): "Delete", never "Yes".
-    Confirm { title: String, message: String, yes: String, action: ConfirmAction, sel: usize },
+    Confirm {
+        title: String,
+        message: String,
+        yes: String,
+        action: ConfirmAction,
+        sel: usize,
+    },
     /// Command palette (F2 / Ctrl+P): every action, filtered by typing.
-    Palette { input: Input, sel: usize },
-    Options { sel: usize },
-    Themes { sel: usize, original: usize },
+    Palette {
+        input: Input,
+        sel: usize,
+    },
+    Options {
+        sel: usize,
+    },
+    Themes {
+        sel: usize,
+        original: usize,
+    },
     Creds(CredForm),
-    Props { path: PathBuf, lines: Vec<(String, String)> },
-    Menu { items: Vec<(String, MenuAction)>, sel: usize, x: u16, y: u16 },
-    Help { scroll: u16 },
-    Message { title: String, text: String, error: bool },
+    Props {
+        path: PathBuf,
+        lines: Vec<(String, String)>,
+    },
+    Menu {
+        items: Vec<(String, MenuAction)>,
+        sel: usize,
+        x: u16,
+        y: u16,
+    },
+    Help {
+        scroll: u16,
+    },
+    Message {
+        title: String,
+        text: String,
+        error: bool,
+    },
 }
 
 /// A mouse drag in the file panel. It becomes `active` once the pointer has
@@ -387,9 +440,13 @@ fn has_gui() -> bool {
 }
 
 fn editor() -> String {
-    std::env::var("VISUAL")
-        .or_else(|_| std::env::var("EDITOR"))
-        .unwrap_or_else(|_| if fs_ops::which("nano") { "nano".into() } else { "vi".into() })
+    std::env::var("VISUAL").or_else(|_| std::env::var("EDITOR")).unwrap_or_else(|_| {
+        if fs_ops::which("nano") {
+            "nano".into()
+        } else {
+            "vi".into()
+        }
+    })
 }
 
 pub const HELP: &[(&str, &str)] = &[
@@ -549,9 +606,7 @@ impl App {
             self.marked.retain(|p| fs_ops::exists_nofollow(p));
         }
         self.apply_filter();
-        let idx = select
-            .and_then(|s| self.view.iter().position(|&i| self.entries[i].path == s))
-            .unwrap_or(0);
+        let idx = select.and_then(|s| self.view.iter().position(|&i| self.entries[i].path == s)).unwrap_or(0);
         self.table.select(if self.view.is_empty() { None } else { Some(idx) });
         self.main_view = MainView::Files;
         self.preview_cache = None;
@@ -738,7 +793,11 @@ impl App {
         // Without a graphical session, open text files in the terminal editor.
         if !has_gui() {
             if preview::text_preview(p, 1).is_some() {
-                return Some(Action::Run { program: editor(), args: vec![p.to_string_lossy().into()], cwd: self.cwd.clone() });
+                return Some(Action::Run {
+                    program: editor(),
+                    args: vec![p.to_string_lossy().into()],
+                    cwd: self.cwd.clone(),
+                });
             }
             self.set_error("No graphical session: cannot open this file type (use Open with…)");
             return None;
@@ -833,10 +892,8 @@ impl App {
         if !self.cfg.bookmarks.is_empty() {
             v.push(SideItem::Header("Bookmarks"));
             for b in &self.cfg.bookmarks {
-                let label = b
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| b.display().to_string());
+                let label =
+                    b.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| b.display().to_string());
                 v.push(SideItem::Place { label, icon: "★", path: b.clone(), bookmark: true });
             }
         }
@@ -849,7 +906,9 @@ impl App {
                     continue;
                 }
                 let mp = f[1].replace("\\040", " ");
-                if ["/media/", "/run/media/", "/mnt/"].iter().any(|p| mp.starts_with(p)) && !mp.contains("/file_killer/") {
+                if ["/media/", "/run/media/", "/mnt/"].iter().any(|p| mp.starts_with(p))
+                    && !mp.contains("/file_killer/")
+                {
                     let path = PathBuf::from(&mp);
                     let label = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(mp.clone());
                     v.push(SideItem::Place { label, icon: "▤", path, bookmark: false });
@@ -941,7 +1000,8 @@ impl App {
                 }
             }
             KeyCode::Char('u') => {
-                if let Some(SideItem::Mount(i)) = self.side_state.selected().and_then(|i| self.sidebar.get(i)).cloned() {
+                if let Some(SideItem::Mount(i)) = self.side_state.selected().and_then(|i| self.sidebar.get(i)).cloned()
+                {
                     self.unmount(i);
                 }
             }
@@ -959,10 +1019,7 @@ impl App {
 
     /// Sidebar entries that get the numbers 1…9 (A1).
     pub fn side_numbered(&self) -> Vec<usize> {
-        (0..self.sidebar.len())
-            .filter(|&i| !matches!(self.sidebar[i], SideItem::Header(_)))
-            .take(9)
-            .collect()
+        (0..self.sidebar.len()).filter(|&i| !matches!(self.sidebar[i], SideItem::Header(_))).take(9).collect()
     }
 
     fn side_jump(&mut self, n: usize) {
@@ -1015,7 +1072,11 @@ impl App {
         if window {
             add("Open terminal here", "Shift+F4", MenuAction::Terminal { dir: cwd.clone(), window: true });
         }
-        add(if window { "Open terminal here (in file_killer)" } else { "Open terminal here" }, "F4", MenuAction::Terminal { dir: cwd.clone(), window: false });
+        add(
+            if window { "Open terminal here (in file_killer)" } else { "Open terminal here" },
+            "F4",
+            MenuAction::Terminal { dir: cwd.clone(), window: false },
+        );
         add("Select all", "Ctrl+A", MenuAction::SelectAll);
         add("Filter…", "/", MenuAction::Filter);
         add("Go to location…", "Ctrl+L", MenuAction::GoTo);
@@ -1089,7 +1150,8 @@ impl App {
                         if errors.len() > 20 {
                             text.push_str(&format!("\n… and {} more", errors.len() - 20));
                         }
-                        self.modal = Modal::Message { title: format!("{label}: {} error(s)", errors.len()), text, error: true };
+                        self.modal =
+                            Modal::Message { title: format!("{label}: {} error(s)", errors.len()), text, error: true };
                     }
                 }
             }
@@ -1123,12 +1185,18 @@ impl App {
             },
             NetMsg::Shares { addr, result } => {
                 if !self.hosts.iter().any(|h| h.addr == addr) {
-                    self.hosts.push(SmbHost { addr: addr.clone(), name: None, shares: vec![], share_status: String::new() });
+                    self.hosts.push(SmbHost {
+                        addr: addr.clone(),
+                        name: None,
+                        shares: vec![],
+                        share_status: String::new(),
+                    });
                 }
                 let h = self.hosts.iter_mut().find(|h| h.addr == addr).expect("inserted above");
                 match result {
                     Ok(v) => {
-                        h.share_status = if v.is_empty() { "no shares visible – select to log in".into() } else { String::new() };
+                        h.share_status =
+                            if v.is_empty() { "no shares visible – select to log in".into() } else { String::new() };
                         h.shares = v;
                     }
                     Err(e) => h.share_status = e,
@@ -1196,7 +1264,8 @@ impl App {
             domain: "WORKGROUP".into(),
             password: String::new(),
         });
-        let fields = [Input::new(&saved.user), Input::new(&saved.domain), Input::new(&saved.password), Input::default()];
+        let fields =
+            [Input::new(&saved.user), Input::new(&saved.domain), Input::new(&saved.password), Input::default()];
         let focus = if saved.password.is_empty() && !saved.user.is_empty() { 2 } else { 0 };
         let focus = if matches!(target, CredTarget::MountAsk { .. }) { 3 } else { focus };
         CredForm { target, fields, focus }
@@ -1219,7 +1288,11 @@ impl App {
         match row {
             NetRow::Rescan => self.start_scan(),
             NetRow::Connect => {
-                self.modal = Modal::Input { kind: InputKind::Connect, title: "Connect to server (smb://host/share)".into(), input: Input::new("smb://") }
+                self.modal = Modal::Input {
+                    kind: InputKind::Connect,
+                    title: "Connect to server (smb://host/share)".into(),
+                    input: Input::new("smb://"),
+                }
             }
             NetRow::Mounted(i) => {
                 if let Some(m) = self.mounts.get(i) {
@@ -1442,7 +1515,13 @@ impl App {
             cmd = Command::new("unzip");
             cmd.arg("-q").arg(&e.path).arg("-d").arg(&dest);
         } else if ext == ".zip" || ext == ".7z" {
-            let tool = if fs_ops::which("7z") { "7z" } else if fs_ops::which("7za") { "7za" } else { "bsdtar" };
+            let tool = if fs_ops::which("7z") {
+                "7z"
+            } else if fs_ops::which("7za") {
+                "7za"
+            } else {
+                "bsdtar"
+            };
             cmd = Command::new(tool);
             if tool == "bsdtar" {
                 cmd.arg("-xf").arg(&e.path).arg("-C").arg(&dest);
@@ -1481,7 +1560,11 @@ impl App {
             "Executable file".into()
         } else {
             let ext = path.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default();
-            if ext.is_empty() { "File".into() } else { format!("{ext} file") }
+            if ext.is_empty() {
+                "File".into()
+            } else {
+                format!("{ext} file")
+            }
         };
         lines.push(("Type".into(), kind));
         lines.push(("Location".into(), path.parent().map(|p| p.display().to_string()).unwrap_or_default()));
@@ -1489,7 +1572,13 @@ impl App {
             let (size, files, dirs, capped) = fs_ops::dir_stats(&path, 200_000);
             lines.push((
                 "Size".into(),
-                format!("{}{} ({} files, {} folders)", if capped { "> " } else { "" }, fs_ops::human_size(size), files, dirs),
+                format!(
+                    "{}{} ({} files, {} folders)",
+                    if capped { "> " } else { "" },
+                    fs_ops::human_size(size),
+                    files,
+                    dirs
+                ),
             ));
         } else {
             lines.push(("Size".into(), format!("{} ({} bytes)", fs_ops::human_size(meta.len()), meta.len())));
@@ -1502,7 +1591,11 @@ impl App {
         let mode = meta.permissions().mode();
         lines.push((
             "Permissions".into(),
-            format!("{} ({:o})", fs_ops::format_mode(mode, meta.is_dir(), lmeta.file_type().is_symlink()), mode & 0o7777),
+            format!(
+                "{} ({:o})",
+                fs_ops::format_mode(mode, meta.is_dir(), lmeta.file_type().is_symlink()),
+                mode & 0o7777
+            ),
         ));
         if let Some((u, g)) = fs_ops::owner(&path) {
             lines.push(("Owner".into(), format!("{} : {}", fs_ops::user_name(u), fs_ops::group_name(g))));
@@ -1538,10 +1631,19 @@ impl App {
             if e.is_dir && !in_trash {
                 sep(&mut items);
                 if window_term {
-                    items.push(("Open terminal here".into(), MenuAction::Terminal { dir: e.path.clone(), window: true }));
-                    items.push(("Open terminal here (in file_killer)".into(), MenuAction::Terminal { dir: e.path.clone(), window: false }));
+                    items.push((
+                        "Open terminal here".into(),
+                        MenuAction::Terminal { dir: e.path.clone(), window: true },
+                    ));
+                    items.push((
+                        "Open terminal here (in file_killer)".into(),
+                        MenuAction::Terminal { dir: e.path.clone(), window: false },
+                    ));
                 } else {
-                    items.push(("Open terminal here".into(), MenuAction::Terminal { dir: e.path.clone(), window: false }));
+                    items.push((
+                        "Open terminal here".into(),
+                        MenuAction::Terminal { dir: e.path.clone(), window: false },
+                    ));
                 }
             }
             sep(&mut items);
@@ -1576,7 +1678,8 @@ impl App {
                 items.push((format!("Delete permanently{many}"), MenuAction::Delete));
                 if e.is_dir {
                     sep(&mut items);
-                    let label = if self.cfg.bookmarks.contains(&e.path) { "Remove from Places" } else { "Add to Places" };
+                    let label =
+                        if self.cfg.bookmarks.contains(&e.path) { "Remove from Places" } else { "Add to Places" };
                     items.push((label.into(), MenuAction::Bookmark(e.path.clone())));
                 }
             }
@@ -1594,7 +1697,10 @@ impl App {
             let cwd = self.cwd.clone();
             if window_term {
                 items.push(("Open terminal here".into(), MenuAction::Terminal { dir: cwd.clone(), window: true }));
-                items.push(("Open terminal here (in file_killer)".into(), MenuAction::Terminal { dir: cwd.clone(), window: false }));
+                items.push((
+                    "Open terminal here (in file_killer)".into(),
+                    MenuAction::Terminal { dir: cwd.clone(), window: false },
+                ));
             } else {
                 items.push(("Open terminal here".into(), MenuAction::Terminal { dir: cwd.clone(), window: false }));
             }
@@ -1618,7 +1724,11 @@ impl App {
             if in_trash {
                 items.push(("Empty trash".into(), MenuAction::EmptyTrash));
             } else {
-                let label = if self.cfg.bookmarks.contains(&cwd) { "Remove folder from Places" } else { "Add folder to Places" };
+                let label = if self.cfg.bookmarks.contains(&cwd) {
+                    "Remove folder from Places"
+                } else {
+                    "Add folder to Places"
+                };
                 items.push((label.into(), MenuAction::Bookmark(cwd.clone())));
             }
             items.push(("Copy location".into(), MenuAction::CopyPath(vec![cwd.clone()])));
@@ -1652,12 +1762,20 @@ impl App {
             MenuAction::OpenWith => {
                 let t = self.targets();
                 if !t.is_empty() {
-                    self.modal = Modal::Input { kind: InputKind::OpenWith(t), title: "Open with (command)".into(), input: Input::default() };
+                    self.modal = Modal::Input {
+                        kind: InputKind::OpenWith(t),
+                        title: "Open with (command)".into(),
+                        input: Input::default(),
+                    };
                 }
             }
             MenuAction::Edit => {
                 if let Some(e) = self.current() {
-                    return Some(Action::Run { program: editor(), args: vec![e.path.to_string_lossy().into()], cwd: self.cwd.clone() });
+                    return Some(Action::Run {
+                        program: editor(),
+                        args: vec![e.path.to_string_lossy().into()],
+                        cwd: self.cwd.clone(),
+                    });
                 }
             }
             MenuAction::Cut => self.copy_to_clipboard(true),
@@ -1780,7 +1898,11 @@ impl App {
         } else {
             seq
         });
-        self.set_status(if paths.len() == 1 { format!("Copied {}", text) } else { format!("Copied {} locations", paths.len()) });
+        self.set_status(if paths.len() == 1 {
+            format!("Copied {}", text)
+        } else {
+            format!("Copied {} locations", paths.len())
+        });
     }
 
     fn new_prompt(&mut self, folder: bool) {
@@ -1889,7 +2011,8 @@ impl App {
             }
             KeyCode::Char('m') => {
                 let r = self.layout.cursor_rect;
-                let (x, y) = if r.width > 0 { (r.x + 2, r.y + 1) } else { (self.layout.main.x + 2, self.layout.main.y + 1) };
+                let (x, y) =
+                    if r.width > 0 { (r.x + 2, r.y + 1) } else { (self.layout.main.x + 2, self.layout.main.y + 1) };
                 self.context_menu(self.current().is_some(), x, y);
             }
             KeyCode::Char('s') => {
@@ -1931,7 +2054,8 @@ impl App {
     }
 
     fn filter_prompt(&mut self) {
-        self.modal = Modal::Input { kind: InputKind::Filter, title: "Filter".into(), input: Input::new(&self.filter.clone()) };
+        self.modal =
+            Modal::Input { kind: InputKind::Filter, title: "Filter".into(), input: Input::new(&self.filter.clone()) };
     }
 
     // -----------------------------------------------------------------------
@@ -2022,7 +2146,9 @@ impl App {
             Modal::Help { scroll } => {
                 let max = HELP.len() as u16;
                 self.modal = match k.code {
-                    KeyCode::Esc | KeyCode::Char('q') | KeyCode::F(1) | KeyCode::Char('?') | KeyCode::Enter => Modal::None,
+                    KeyCode::Esc | KeyCode::Char('q') | KeyCode::F(1) | KeyCode::Char('?') | KeyCode::Enter => {
+                        Modal::None
+                    }
                     KeyCode::Down | KeyCode::Char('j') => Modal::Help { scroll: (scroll + 1).min(max) },
                     KeyCode::Up | KeyCode::Char('k') => Modal::Help { scroll: scroll.saturating_sub(1) },
                     KeyCode::PageDown => Modal::Help { scroll: (scroll + 10).min(max) },
@@ -2034,14 +2160,23 @@ impl App {
             Modal::Confirm { title, message, yes, action, mut sel } => {
                 let first = yes.chars().next().map(|c| c.to_ascii_lowercase());
                 let go = match k.code {
-                    KeyCode::Left | KeyCode::Right | KeyCode::Tab | KeyCode::BackTab | KeyCode::Char('h') | KeyCode::Char('l') => {
+                    KeyCode::Left
+                    | KeyCode::Right
+                    | KeyCode::Tab
+                    | KeyCode::BackTab
+                    | KeyCode::Char('h')
+                    | KeyCode::Char('l') => {
                         sel = 1 - sel.min(1);
                         None
                     }
                     KeyCode::Enter => Some(sel == 0),
                     KeyCode::Char('y') | KeyCode::Char('Y') => Some(true),
                     KeyCode::Char(c) if Some(c.to_ascii_lowercase()) == first => Some(true),
-                    KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Char('c') | KeyCode::Esc | KeyCode::Char('q') => Some(false),
+                    KeyCode::Char('n')
+                    | KeyCode::Char('N')
+                    | KeyCode::Char('c')
+                    | KeyCode::Esc
+                    | KeyCode::Char('q') => Some(false),
                     _ => None,
                 };
                 match go {
@@ -2151,7 +2286,7 @@ impl App {
                     KeyCode::Down | KeyCode::Char('j') => sel = (sel + 1) % THEMES.len(),
                     KeyCode::Enter => {
                         self.theme_idx = sel;
-                self.theme = Theme::load(self.theme_idx);
+                        self.theme = Theme::load(self.theme_idx);
                         self.save_cfg();
                         self.set_status(format!("Theme: {} — {}", THEMES[sel].0, THEMES[sel].1));
                         self.modal = Modal::Options { sel: 1 };
@@ -2159,7 +2294,7 @@ impl App {
                     }
                     KeyCode::Esc | KeyCode::Char('q') => {
                         self.theme_idx = original;
-                self.theme = Theme::load(self.theme_idx);
+                        self.theme = Theme::load(self.theme_idx);
                         self.modal = Modal::Options { sel: 1 };
                         return None;
                     }
@@ -2236,7 +2371,11 @@ impl App {
                     "{}{}",
                     self.cfg.thumb_mode.label(),
                     if self.cfg.thumb_mode == ThumbMode::Auto {
-                        if self.imgcat_ok { " → imgcat" } else { " → ASCII" }
+                        if self.imgcat_ok {
+                            " → imgcat"
+                        } else {
+                            " → ASCII"
+                        }
                     } else {
                         ""
                     }
@@ -2279,7 +2418,7 @@ impl App {
                     self.modal = Modal::Themes { sel: self.theme_idx, original: self.theme_idx };
                 } else {
                     self.theme_idx = (self.theme_idx + THEMES.len() - 1) % THEMES.len();
-                self.theme = Theme::load(self.theme_idx);
+                    self.theme = Theme::load(self.theme_idx);
                 }
             }
             2 => {
@@ -2305,11 +2444,8 @@ impl App {
                 return;
             }
             6 => {
-                self.cfg.sort_key = if forward {
-                    self.cfg.sort_key.next()
-                } else {
-                    self.cfg.sort_key.next().next().next()
-                };
+                self.cfg.sort_key =
+                    if forward { self.cfg.sort_key.next() } else { self.cfg.sort_key.next().next().next() };
                 self.resort();
                 return;
             }
@@ -2431,7 +2567,12 @@ impl App {
                         None => CredTarget::MountAsk { host: host.clone() },
                     };
                     if !self.hosts.iter().any(|h| h.addr == host) {
-                        self.hosts.push(SmbHost { addr: host.clone(), name: None, shares: vec![], share_status: String::new() });
+                        self.hosts.push(SmbHost {
+                            addr: host.clone(),
+                            name: None,
+                            shares: vec![],
+                            share_status: String::new(),
+                        });
                     }
                     self.modal = Modal::Creds(self.cred_form(target, &host));
                 }
@@ -2605,10 +2746,18 @@ impl App {
                             if let Some(p) = self.side_item_path(&item) {
                                 items.push(("Open".to_string(), MenuAction::OpenPath(p.clone())));
                                 if terminal_window_available() {
-                                    items.push(("Open terminal here".into(), MenuAction::Terminal { dir: p.clone(), window: true }));
+                                    items.push((
+                                        "Open terminal here".into(),
+                                        MenuAction::Terminal { dir: p.clone(), window: true },
+                                    ));
                                 }
                                 items.push((
-                                    if terminal_window_available() { "Open terminal here (in file_killer)" } else { "Open terminal here" }.into(),
+                                    if terminal_window_available() {
+                                        "Open terminal here (in file_killer)"
+                                    } else {
+                                        "Open terminal here"
+                                    }
+                                    .into(),
                                     MenuAction::Terminal { dir: p.clone(), window: false },
                                 ));
                                 items.push(("Copy location".into(), MenuAction::CopyPath(vec![p.clone()])));
@@ -2682,11 +2831,18 @@ impl App {
                                     }
                                 }
                                 self.table.select(Some(idx));
-                                let plain = !right && !m.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SHIFT);
+                                let plain =
+                                    !right && !m.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SHIFT);
                                 if plain {
                                     // dragging a marked item takes all marked items along
                                     let paths = if self.marked.contains(&item) { self.targets() } else { vec![item] };
-                                    self.drag = Some(DragState { paths, start: (x, y), pos: (x, y), active: false, target: None });
+                                    self.drag = Some(DragState {
+                                        paths,
+                                        start: (x, y),
+                                        pos: (x, y),
+                                        active: false,
+                                        target: None,
+                                    });
                                 }
                             }
                             if right {
@@ -2706,9 +2862,15 @@ impl App {
                                             let path = self.mounts[i].path.clone();
                                             let mut items = vec![("Open".into(), MenuAction::OpenPath(path.clone()))];
                                             if terminal_window_available() {
-                                                items.push(("Open terminal here".into(), MenuAction::Terminal { dir: path.clone(), window: true }));
+                                                items.push((
+                                                    "Open terminal here".into(),
+                                                    MenuAction::Terminal { dir: path.clone(), window: true },
+                                                ));
                                             }
-                                            items.push(("Open terminal here (in file_killer)".into(), MenuAction::Terminal { dir: path, window: false }));
+                                            items.push((
+                                                "Open terminal here (in file_killer)".into(),
+                                                MenuAction::Terminal { dir: path, window: false },
+                                            ));
                                             items.push(("Unmount".into(), MenuAction::Unmount(i)));
                                             self.open_menu(items, x, y);
                                         }
@@ -2792,7 +2954,14 @@ impl App {
                 return self.modal_key(KeyEvent::new(k, KeyModifiers::NONE));
             }
             (Modal::Message { .. }, _) => self.modal = Modal::None,
-            (Modal::Menu { .. } | Modal::Options { .. } | Modal::Help { .. } | Modal::Props { .. } | Modal::Palette { .. }, None) if !in_modal => {
+            (
+                Modal::Menu { .. }
+                | Modal::Options { .. }
+                | Modal::Help { .. }
+                | Modal::Props { .. }
+                | Modal::Palette { .. },
+                None,
+            ) if !in_modal => {
                 self.modal = Modal::None;
             }
             (Modal::Themes { original, .. }, None) if !in_modal => {
@@ -2857,10 +3026,8 @@ fn spawn_terminal_window(dir: &Path) -> Result<String, String> {
     } else if let Some(t) = std::env::var("TERMINAL").ok().filter(|t| fs_ops::which(t)) {
         (t, vec![])
     } else {
-        let (bin, a) = TERMINALS
-            .iter()
-            .find(|(bin, _)| fs_ops::which(bin))
-            .ok_or("No terminal emulator found (set $TERMINAL)")?;
+        let (bin, a) =
+            TERMINALS.iter().find(|(bin, _)| fs_ops::which(bin)).ok_or("No terminal emulator found (set $TERMINAL)")?;
         (bin.to_string(), a.iter().map(|x| x.replace("{}", &d)).collect())
     };
     Command::new(&prog)

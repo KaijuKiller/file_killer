@@ -30,7 +30,11 @@ pub type AsciiRow = Vec<(char, (u8, u8, u8))>;
 
 pub enum ThumbData {
     /// Escape sequence ready to write, and the cell size it occupies.
-    Imgcat { payload: String, cols: u16, rows: u16 },
+    Imgcat {
+        payload: String,
+        cols: u16,
+        rows: u16,
+    },
     /// Rows of (character, rgb colour).
     Ascii(Vec<AsciiRow>),
     Error(String),
@@ -42,14 +46,11 @@ pub struct ThumbResult {
     pub dims: (u32, u32),
 }
 
-const IMAGE_EXTS: &[&str] = &[
-    "png", "jpg", "jpeg", "gif", "bmp", "webp", "ico", "tif", "tiff", "tga", "ppm", "pgm", "pbm", "pnm",
-];
+const IMAGE_EXTS: &[&str] =
+    &["png", "jpg", "jpeg", "gif", "bmp", "webp", "ico", "tif", "tiff", "tga", "ppm", "pgm", "pbm", "pnm"];
 
 pub fn is_image(p: &Path) -> bool {
-    p.extension()
-        .map(|e| IMAGE_EXTS.contains(&e.to_string_lossy().to_lowercase().as_str()))
-        .unwrap_or(false)
+    p.extension().map(|e| IMAGE_EXTS.contains(&e.to_string_lossy().to_lowercase().as_str())).unwrap_or(false)
 }
 
 /// Does this terminal understand the imgcat (iTerm2 inline image) protocol?
@@ -61,10 +62,8 @@ pub fn detect_imgcat() -> bool {
     let tp = std::env::var("TERM_PROGRAM").unwrap_or_default();
     let lc = std::env::var("LC_TERMINAL").unwrap_or_default();
     let term = std::env::var("TERM").unwrap_or_default();
-    matches!(
-        tp.as_str(),
-        "iTerm.app" | "WezTerm" | "mintty" | "Tabby" | "rio" | "Hyper" | "WarpTerminal" | "vscode"
-    ) || lc == "iTerm2"
+    matches!(tp.as_str(), "iTerm.app" | "WezTerm" | "mintty" | "Tabby" | "rio" | "Hyper" | "WarpTerminal" | "vscode")
+        || lc == "iTerm2"
         || term.contains("wezterm")
         || term.contains("mintty")
         || std::env::var_os("WEZTERM_EXECUTABLE").is_some()
@@ -154,11 +153,7 @@ fn render(key: &ThumbKey) -> (ThumbData, (u32, u32)) {
                 for x in 0..small.width() {
                     let p = small.get_pixel(x, y).0;
                     let a = p[3] as f32 / 255.0;
-                    let (r, g, b) = (
-                        (p[0] as f32 * a) as u8,
-                        (p[1] as f32 * a) as u8,
-                        (p[2] as f32 * a) as u8,
-                    );
+                    let (r, g, b) = ((p[0] as f32 * a) as u8, (p[1] as f32 * a) as u8, (p[2] as f32 * a) as u8);
                     let lum = 0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32;
                     let idx = ((lum / 255.0) * (RAMP.len() - 1) as f32).round() as usize;
                     let c = RAMP[idx.min(RAMP.len() - 1)] as char;
