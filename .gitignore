@@ -1,2 +1,6 @@
 target/
 dist/
+# nix build output links
+result
+result-*
+.direnv/

@@ -20,7 +20,7 @@ The examples below use the x86_64 file names; substitute your architecture.
 **Arch Linux package:**
 
 ```bash
-sudo pacman -U file_killer-0.3.0-1-x86_64.pkg.tar.zst
+sudo pacman -U file_killer-0.3.1-1-x86_64.pkg.tar.zst
 ```
 
 Remove it with `sudo pacman -R file_killer`.
@@ -28,8 +28,8 @@ Remove it with `sudo pacman -R file_killer`.
 **Portable (any x86_64 Linux):**
 
 ```bash
-tar -xzf file_killer-0.3.0-x86_64-linux-portable.tar.gz
-./file_killer-0.3.0-x86_64-linux-portable/file_killer
+tar -xzf file_killer-0.3.1-x86_64-linux-portable.tar.gz
+./file_killer-0.3.1-x86_64-linux-portable/file_killer
 ```
 
 The portable build keeps its settings in `config.toml` next to the binary. Its `install.sh` copies the program to `~/.local/bin` and adds a menu entry and the app icon (`--no-desktop` skips those).
@@ -46,8 +46,8 @@ The repository is a Nix flake. It has packages for `x86_64-linux` and `aarch64-l
 ```nix
 {
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-  # The repository is private: this uses your SSH key for GitHub.
-  inputs.file_killer.url = "git+ssh://git@github.com/KaijuKiller/file_killer?ref=refs/tags/v0.3.0";
+  # Pinned to a release; drop "/v0.3.1" to follow main.
+  inputs.file_killer.url = "github:KaijuKiller/file_killer/v0.3.1";
   inputs.file_killer.inputs.nixpkgs.follows = "nixpkgs";
 
   outputs = { nixpkgs, file_killer, ... }: {
@@ -65,17 +65,17 @@ The repository is a Nix flake. It has packages for `x86_64-linux` and `aarch64-l
 
 Then run `sudo nixos-rebuild switch`. `programs.file_killer.smb` is on by default. It installs smbclient and cifs-utils and turns on GVfs and Avahi, so SMB browsing and mounting work. Set it to `false` for just the file manager.
 
-**From the release download** (no GitHub access needed):
+**From the release download:**
 
 ```bash
-tar -xzf file_killer-0.3.0-source.tar.gz
+tar -xzf file_killer-0.3.1-source.tar.gz
 ```
 
 ```bash
-nix profile install ./file_killer-0.3.0
+nix profile install ./file_killer-0.3.1
 ```
 
-Or try it without installing: `nix run ./file_killer-0.3.0`.
+Or try it without installing: `nix run github:KaijuKiller/file_killer`.
 
 **Packages:**
 - `file_killer`, the default: includes zip, unzip and 7z for compressing and extracting.

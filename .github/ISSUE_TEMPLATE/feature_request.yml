@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for something file_killer should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: What you want to do, and how you imagine it working.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: The situation where you'd use it. If another file manager does this well, say which.

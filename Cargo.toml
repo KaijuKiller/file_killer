@@ -1,9 +1,16 @@
 [package]
 name = "file_killer"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
-description = "A fast, keyboard + mouse driven terminal file manager with SMB support"
+description = "Terminal file manager with a Dolphin-style icon view, drag and drop, SMB shares, themes and image previews"
 license = "MIT"
+authors = ["KaijuKiller"]
+repository = "https://github.com/KaijuKiller/file_killer"
+homepage = "https://github.com/KaijuKiller/file_killer"
+readme = "README.md"
+keywords = ["file-manager", "tui", "terminal", "smb", "ratatui"]
+categories = ["command-line-utilities", "filesystem"]
+rust-version = "1.91"
 
 [[bin]]
 name = "file_killer"

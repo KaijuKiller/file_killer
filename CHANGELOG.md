@@ -2,6 +2,11 @@
 
 The release workflow copies the section for the version being released into the GitHub release notes.
 
+## 0.3.1
+- **Dependencies:** updated to ratatui 0.30. This removes `lru` 0.12, which had two soundness advisories (RUSTSEC-2026-0002 and RUSTSEC-2026-0253), and the unmaintained `paste` crate, and replaces yanked versions of serde and pin-project-lite. The interface looks and works the same.
+- **Project:** ready to be public. It now has CI on every push and pull request (formatting, clippy, tests, the Nix package), Dependabot, issue and pull request templates, `CONTRIBUTING.md` and `SECURITY.md`. The NixOS instructions use the public `github:KaijuKiller/file_killer` flake URL.
+- The minimum Rust version is now 1.91 (`rust-version` in `Cargo.toml`), set by the notify and ratatui dependencies.
+
 ## 0.3.0
 - Rebuilt the interface to the Entropy_OS style guide:
   - **Layout:** the 0.2.0 layout is kept: a boxed top bar with the red Options button, boxed Places / folder / Preview panels (titles now in the sidebar headings' accent capitals), a status line and a key-hint line.

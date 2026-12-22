@@ -1,9 +1,10 @@
 # PKGBUILD for building file_killer from source with makepkg.
 # Run from this directory: makepkg -si
 pkgname=file_killer
-pkgver=0.3.0
+pkgver=0.3.1
 pkgrel=1
-pkgdesc="Terminal file manager (ratatui) with SMB browsing, themes and image thumbnails"
+pkgdesc="Terminal file manager with an icon view, drag and drop, SMB shares, themes and image previews"
+url="https://github.com/KaijuKiller/file_killer"
 arch=('x86_64' 'aarch64' 'armv7h')
 license=('MIT')
 depends=('gcc-libs' 'glibc')

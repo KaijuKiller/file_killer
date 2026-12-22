@@ -26,7 +26,13 @@ All the program builds are static musl binaries. The ARM targets link with `rust
 
 The Nix flake lives in `flake.nix` and `nix/` (`package.nix` for the package, `module.nix` for the NixOS module).
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and a build of the Nix package. Dependabot opens weekly pull requests for outdated Rust crates and GitHub Actions.
+
 ## Releasing
+
+Releases are made by the maintainer.
 
 `.github/workflows/release.yml` builds, tests and publishes every download as a GitHub release.
 

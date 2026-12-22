@@ -14,8 +14,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# Read-only by default; only the job that publishes the release can write.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -38,6 +39,8 @@ jobs:
   release:
     needs: nix
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 

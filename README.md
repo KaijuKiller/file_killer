@@ -41,7 +41,7 @@ Get the file for your machine from the [Releases page](https://github.com/KaijuK
 On NixOS, add the flake to your system and turn the module on:
 
 ```nix
-inputs.file_killer.url = "git+ssh://git@github.com/KaijuKiller/file_killer?ref=refs/tags/v0.3.0";
+inputs.file_killer.url = "github:KaijuKiller/file_killer/v0.3.1";
 # then, in your system's modules:
 file_killer.nixosModules.default
 { programs.file_killer.enable = true; }
@@ -64,7 +64,7 @@ Start it with `file_killer`, or `file_killer ~/some/folder`.
 
 **[Usage guide →](docs/USAGE.md)** has every feature, the full key list and SMB setup.
 **[Building and releasing →](docs/DEVELOPING.md)** covers building, packaging, the release workflow, the Entropy_OS style notes and licence notices.
-**[Changelog →](CHANGELOG.md)**
+**[Changelog →](CHANGELOG.md)** · **[Contributing →](CONTRIBUTING.md)** · **[Security →](SECURITY.md)**
 
 ## Credits
 

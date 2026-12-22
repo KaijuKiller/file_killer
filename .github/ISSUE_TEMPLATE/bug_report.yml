@@ -1,0 +1,41 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a folder with …
+        2. Press …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `file_killer --version`
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Distribution, architecture, and how you installed it (Arch package, portable, Nix)
+      placeholder: Arch Linux x86_64, Arch package
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal
+      description: Terminal emulator, and whether you use tmux or ssh
+      placeholder: Konsole, no tmux
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot or anything else
