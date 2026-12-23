@@ -32,15 +32,14 @@ The Nix flake lives in `flake.nix` and `nix/` (`package.nix` for the package, `m
 
 ## Releasing
 
-Releases are made by the maintainer.
+Releases are made by the maintainer. The whole process, with the scripts that support it, is in [RELEASING.md](RELEASING.md). In short:
 
-`.github/workflows/release.yml` builds, tests and publishes every download as a GitHub release.
+1. `scripts/bump-version.sh <version>`, then write the `CHANGELOG.md` section.
+2. Commit and push to `main`, and check that CI passes.
+3. `scripts/release-kit.sh` checks everything, builds and verifies the downloads, and writes a release kit to `dist/`.
+4. The maintainer runs **Actions → Release → Run workflow**, or publishes a draft release, which starts the same workflow.
 
-1. Bump `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` updates, and add a section for the new version to `CHANGELOG.md`.
-2. Commit and push to `main`.
-3. Either open the repo's **Actions** tab, choose **Release**, then **Run workflow**, or push a tag: `git tag v0.3.0 && git push origin v0.3.0`.
-
-The workflow creates the `v<version>` tag and the release. It writes the notes from `packaging/release-notes.md` plus the matching `CHANGELOG.md` section, and attaches the Arch packages, the portable builds, the source archive (with the Nix flake) and `SHA256SUMS`. It builds and tests the Nix package first and stops if that fails. Running it again for a version that already has a release replaces that release's files.
+`.github/workflows/release.yml` builds and tests the Nix package first, then builds every download and publishes them with notes from `scripts/release-notes.sh` (`packaging/release-notes.md` plus the version's `CHANGELOG.md` section). Running it again for a version that already has a release replaces that release's files.
 
 ## Entropy_OS style
 

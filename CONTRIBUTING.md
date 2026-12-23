@@ -31,7 +31,7 @@ The interface follows the Entropy_OS style guide: use the theme's colour roles (
 
 ## Releases
 
-Releases are made by the maintainer. See [docs/DEVELOPING.md](docs/DEVELOPING.md) for how they're built.
+Releases are made by the maintainer. See [docs/RELEASING.md](docs/RELEASING.md) for the process.
 
 ## Licence
 

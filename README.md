@@ -63,7 +63,7 @@ Start it with `file_killer`, or `file_killer ~/some/folder`.
 | `o`, `F1`, `q` | options, help, quit |
 
 **[Usage guide →](docs/USAGE.md)** has every feature, the full key list and SMB setup.
-**[Building and releasing →](docs/DEVELOPING.md)** covers building, packaging, the release workflow, the Entropy_OS style notes and licence notices.
+**[Building and releasing →](docs/DEVELOPING.md)** covers building, packaging, the release process ([RELEASING.md](docs/RELEASING.md)), the Entropy_OS style notes and licence notices.
 **[Changelog →](CHANGELOG.md)** · **[Contributing →](CONTRIBUTING.md)** · **[Security →](SECURITY.md)**
 
 ## Credits

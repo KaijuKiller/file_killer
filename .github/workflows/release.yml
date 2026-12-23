@@ -84,14 +84,8 @@ jobs:
       - name: Write release notes
         run: |
           # "Which file do I need" table, then this version's CHANGELOG section
-          sed "s/{VERSION}/$VERSION/g" packaging/release-notes.md > "$RUNNER_TEMP/notes.md"
-          changes=$(awk -v v="$VERSION" '
-            $0 ~ "^## \\[?" v "\\]?([ ]|$)" { f = 1; next }
-            /^## / { f = 0 }
-            f' CHANGELOG.md)
-          if [ -n "$changes" ]; then
-            printf '\n## What'"'"'s new in %s\n%s\n' "$VERSION" "$changes" >> "$RUNNER_TEMP/notes.md"
-          fi
+          # (the same script the release kit uses)
+          scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
 
       - name: Publish release
