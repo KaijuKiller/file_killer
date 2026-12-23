@@ -6,7 +6,7 @@ The release workflow copies the section for the version being released into the 
 - **Dependencies:** updated to ratatui 0.30. This removes `lru` 0.12, which had two soundness advisories (RUSTSEC-2026-0002 and RUSTSEC-2026-0253), and the unmaintained `paste` crate, and replaces yanked versions of serde and pin-project-lite. The interface looks and works the same.
 - **Project:** ready to be public. It now has CI on every push and pull request (formatting, clippy, tests, the Nix package), Dependabot, issue and pull request templates, `CONTRIBUTING.md` and `SECURITY.md`. The NixOS instructions use the public `github:KaijuKiller/file_killer` flake URL.
 - **More library updates** (from Dependabot): toml 1.2, notify 9, dirs 7, signal-hook 0.4, base64 0.23 and unicode-width 0.2.3. Settings files, sidebar folders, live updates, theme reload, image previews and the trash all behave as before, and settings files stay compatible both ways with 0.3.0.
-- **CI:** newer versions of the GitHub Actions used for checkout and caching.
+- **CI:** newer versions of the GitHub Actions used for checkout, caching and installing Nix.
 - The minimum Rust version is now 1.91 (`rust-version` in `Cargo.toml`), set by the notify and ratatui dependencies.
 
 ## 0.3.0
