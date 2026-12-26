@@ -41,7 +41,7 @@ Get the file for your machine from the [Releases page](https://github.com/KaijuK
 On NixOS, add the flake to your system and turn the module on:
 
 ```nix
-inputs.file_killer.url = "github:KaijuKiller/file_killer/v0.3.1";
+inputs.file_killer.url = "github:KaijuKiller/file_killer/v0.4.0";
 # then, in your system's modules:
 file_killer.nixosModules.default
 { programs.file_killer.enable = true; }

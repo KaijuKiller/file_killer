@@ -1,7 +1,7 @@
 # PKGBUILD for building file_killer from source with makepkg.
 # Run from this directory: makepkg -si
 pkgname=file_killer
-pkgver=0.3.1
+pkgver=0.4.0
 pkgrel=1
 pkgdesc="Terminal file manager with an icon view, drag and drop, SMB shares, themes and image previews"
 url="https://github.com/KaijuKiller/file_killer"
