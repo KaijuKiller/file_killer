@@ -18,7 +18,8 @@
 - **Sidebar**, laid out like Dolphin or Nautilus:
   - **Places:** Home, Desktop, Documents, Downloads, Music, Pictures, Videos, Trash
   - **Bookmarks** you add yourself
-  - **Devices:** `/` plus anything mounted under `/media`, `/run/media` or `/mnt`
+  - **Devices:** `/` plus anything mounted under `/mnt`
+  - **Drives:** USB drives and SD cards the desktop mounted (under `/run/media` or `/media`), each with a bar showing how full it is and its free space. The status line says when one is plugged in. Press `e` on one, click its ⏏, or right-click → Eject to unmount it and power it off; if a program still has files open on it, file_killer names the program. Ejecting uses `udisksctl` (udisks2), so ⏏ only shows where that's installed.
   - **Network**, which appears only when SMB is turned on
 - **Editing:**
   - copy, cut and paste (run in the background with a progress bar)
@@ -63,6 +64,7 @@ Press `F1` inside the program for the full list.
 | `F2` / `Ctrl+P` | menu of every action |
 | `r`, `F7`, `Ctrl+N`, `Ctrl+D` | rename, new folder, new file, duplicate |
 | `1` … `9` | jump to the 1st … 9th place in the sidebar |
+| `e` in the sidebar | eject the selected drive |
 | `Del`, `Shift+Del`, `r` in Trash | trash, delete permanently, restore |
 | `/`, `.`, `s` / `S` | filter, hidden files, sort / reverse |
 | `m` or right-click | context menu |

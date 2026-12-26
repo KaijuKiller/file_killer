@@ -63,10 +63,15 @@ impl MountedShare {
 pub enum NetMsg {
     Status(String),
     Host(SmbHost),
-    Shares { addr: String, result: Result<Vec<SmbShare>, String> },
+    Shares {
+        addr: String,
+        result: Result<Vec<SmbShare>, String>,
+    },
     ScanDone,
     Mounted(Result<MountedShare, String>),
     Unmounted(Result<PathBuf, String>),
+    /// A plugged-in drive was ejected (drives.rs): the message to show, or why not.
+    Ejected(Result<String, String>),
 }
 
 // ---------------------------------------------------------------------------

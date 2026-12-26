@@ -1,6 +1,7 @@
 //! Application state and input handling.
 
 use crate::config::{Config, SortKey, ThumbMode, ViewMode};
+use crate::drives;
 use crate::fs_ops::{self, Entry, JobMsg};
 use crate::network::{self, Creds, MountedShare, NetMsg, SmbHost};
 use crate::preview::{self, ImgMode, PreviewWorker, ThumbKey, ThumbResult};
@@ -34,10 +35,25 @@ pub enum MainView {
 #[derive(Clone)]
 pub enum SideItem {
     Header(&'static str),
-    Place { label: String, icon: &'static str, path: PathBuf, bookmark: bool },
+    Place {
+        label: String,
+        icon: &'static str,
+        path: PathBuf,
+        bookmark: bool,
+    },
     Trash,
     Network,
     Mount(usize),
+    /// A plugged-in drive (App::drives), and the line under it with its space.
+    Drive(usize),
+    DriveSpace(usize),
+}
+
+impl SideItem {
+    /// Rows the cursor stops on (not headings or a drive's space line).
+    pub fn selectable(&self) -> bool {
+        !matches!(self, SideItem::Header(_) | SideItem::DriveSpace(_))
+    }
 }
 
 /// Something the main loop must do outside the TUI (run a program in the terminal).
@@ -226,6 +242,7 @@ pub enum MenuAction {
     ToggleHidden,
     Refresh,
     Unmount(usize),
+    Eject(usize),
     OpenPath(PathBuf),
 }
 
@@ -368,6 +385,11 @@ pub struct App {
     pub net_status: String,
     pub net_state: ListState,
     pub mounts: Vec<MountedShare>,
+    /// Plugged-in drives, in the sidebar's DRIVES section.
+    pub drives: Vec<drives::Drive>,
+    drives_seen: bool,
+    /// The drive being ejected, shown with a spinner until udisksctl is done.
+    pub ejecting: Option<PathBuf>,
     saved_creds: HashMap<String, Creds>,
     net_tx: Sender<NetMsg>,
     net_rx: Receiver<NetMsg>,
@@ -498,6 +520,7 @@ pub const HELP: &[(&str, &str)] = &[
     ("Enter", "Host: log in & list shares · Share: log in & mount"),
     ("F5 / r", "Rescan the local network"),
     ("u", "Unmount the selected share"),
+    ("e", "Eject the selected drive (sidebar)"),
 ];
 
 impl App {
@@ -537,6 +560,9 @@ impl App {
             net_state: ListState::default(),
             saved_creds: HashMap::new(),
             net_tx,
+            drives: vec![],
+            drives_seen: false,
+            ejecting: None,
             net_rx,
             preview_worker: PreviewWorker::new(),
             thumb: None,
@@ -906,13 +932,29 @@ impl App {
                     continue;
                 }
                 let mp = f[1].replace("\\040", " ");
-                if ["/media/", "/run/media/", "/mnt/"].iter().any(|p| mp.starts_with(p))
-                    && !mp.contains("/file_killer/")
-                {
+                if mp.starts_with("/mnt/") && !mp.contains("/file_killer/") {
                     let path = PathBuf::from(&mp);
                     let label = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(mp.clone());
                     v.push(SideItem::Place { label, icon: "▤", path, bookmark: false });
                 }
+            }
+        }
+        let drives = drives::list();
+        if self.drives_seen {
+            let new: Vec<&drives::Drive> =
+                drives.iter().filter(|d| !self.drives.iter().any(|o| o.path == d.path)).collect();
+            if let Some(d) = new.last() {
+                let free = fs_ops::disk_space(&d.path).map(|(f, _)| format!(" · {} free", fs_ops::human_size(f)));
+                self.set_status(format!("{} plugged in{}", d.label, free.unwrap_or_default()));
+            }
+        }
+        self.drives = drives;
+        self.drives_seen = true;
+        if !self.drives.is_empty() {
+            v.push(SideItem::Header("Drives"));
+            for i in 0..self.drives.len() {
+                v.push(SideItem::Drive(i));
+                v.push(SideItem::DriveSpace(i));
             }
         }
         if self.cfg.smb_enabled {
@@ -924,7 +966,7 @@ impl App {
         }
         self.sidebar = v;
         let sel = self.side_state.selected().unwrap_or(1).min(self.sidebar.len() - 1);
-        let sel = if matches!(self.sidebar[sel], SideItem::Header(_)) { sel + 1 } else { sel };
+        let sel = if self.sidebar[sel].selectable() { sel } else { sel + 1 };
         self.side_state.select(Some(sel.min(self.sidebar.len() - 1)));
     }
 
@@ -933,6 +975,7 @@ impl App {
             SideItem::Place { path, .. } => Some(path.clone()),
             SideItem::Trash => Some(fs_ops::trash_files_dir()),
             SideItem::Mount(i) => self.mounts.get(*i).map(|m| m.path.clone()),
+            SideItem::Drive(i) | SideItem::DriveSpace(i) => self.drives.get(*i).map(|d| d.path.clone()),
             _ => None,
         }
     }
@@ -945,7 +988,7 @@ impl App {
             if i < 0 || i >= n {
                 return;
             }
-            if !matches!(self.sidebar[i as usize], SideItem::Header(_)) {
+            if self.sidebar[i as usize].selectable() {
                 self.side_state.select(Some(i as usize));
                 return;
             }
@@ -955,7 +998,7 @@ impl App {
     fn side_activate(&mut self, idx: usize) {
         let Some(item) = self.sidebar.get(idx).cloned() else { return };
         match item {
-            SideItem::Header(_) => {}
+            SideItem::Header(_) | SideItem::DriveSpace(_) => {}
             SideItem::Network => {
                 self.main_view = MainView::Network;
                 self.focus = Focus::Main;
@@ -999,6 +1042,12 @@ impl App {
                     self.side_activate(i);
                 }
             }
+            KeyCode::Char('e') => {
+                if let Some(SideItem::Drive(i)) = self.side_state.selected().and_then(|i| self.sidebar.get(i)).cloned()
+                {
+                    self.eject(i);
+                }
+            }
             KeyCode::Char('u') => {
                 if let Some(SideItem::Mount(i)) = self.side_state.selected().and_then(|i| self.sidebar.get(i)).cloned()
                 {
@@ -1019,7 +1068,7 @@ impl App {
 
     /// Sidebar entries that get the numbers 1…9 (A1).
     pub fn side_numbered(&self) -> Vec<usize> {
-        (0..self.sidebar.len()).filter(|&i| !matches!(self.sidebar[i], SideItem::Header(_))).take(9).collect()
+        (0..self.sidebar.len()).filter(|&i| self.sidebar[i].selectable()).take(9).collect()
     }
 
     fn side_jump(&mut self, n: usize) {
@@ -1227,6 +1276,15 @@ impl App {
                 }
             }
             NetMsg::Unmounted(Err(e)) => self.set_error(format!("Unmount failed: {e}")),
+            NetMsg::Ejected(Ok(msg)) => {
+                self.ejecting = None;
+                self.rebuild_sidebar();
+                self.set_status(msg);
+            }
+            NetMsg::Ejected(Err(e)) => {
+                self.ejecting = None;
+                self.set_error(e);
+            }
         }
     }
 
@@ -1320,6 +1378,25 @@ impl App {
                 self.modal = Modal::Creds(self.cred_form(CredTarget::Mount { host: host.clone(), share }, &host));
             }
         }
+    }
+
+    /// Eject a plugged-in drive (unmount, then power off) in the background.
+    fn eject(&mut self, i: usize) {
+        let Some(d) = self.drives.get(i).cloned() else { return };
+        if !drives::can_eject() {
+            self.set_error("Can't eject here: udisksctl (udisks2) isn't installed");
+            return;
+        }
+        if self.ejecting.is_some() {
+            return;
+        }
+        // Don't keep the drive busy ourselves.
+        if self.cwd.starts_with(&d.path) {
+            self.navigate(dirs::home_dir().unwrap_or_else(|| "/".into()));
+        }
+        self.set_status(format!("Ejecting {}…", d.label));
+        self.ejecting = Some(d.path.clone());
+        drives::spawn_eject(d, self.net_tx.clone());
     }
 
     fn unmount(&mut self, i: usize) {
@@ -1862,6 +1939,7 @@ impl App {
             MenuAction::ToggleHidden => self.toggle_hidden(),
             MenuAction::Refresh => self.refresh(),
             MenuAction::Unmount(i) => self.unmount(i),
+            MenuAction::Eject(i) => self.eject(i),
             MenuAction::OpenPath(p) => {
                 self.navigate(p);
                 self.focus = Focus::Main;
@@ -2735,10 +2813,23 @@ impl App {
                     return None;
                 }
                 if inside(self.layout.sidebar) {
-                    let idx = (y - self.layout.sidebar.y) as usize + self.side_state.offset();
+                    let mut idx = (y - self.layout.sidebar.y) as usize + self.side_state.offset();
+                    // a drive's space line belongs to the drive above it
+                    if matches!(self.sidebar.get(idx), Some(SideItem::DriveSpace(_))) {
+                        idx -= 1;
+                    }
                     if let Some(item) = self.sidebar.get(idx).cloned() {
                         if matches!(item, SideItem::Header(_)) {
                             return None;
+                        }
+                        // the eject button at the right end of a drive's row
+                        let eject_x = self.layout.sidebar.x + self.layout.sidebar.width.saturating_sub(3);
+                        if let (SideItem::Drive(i), false) = (&item, right) {
+                            if x >= eject_x && drives::can_eject() {
+                                self.side_state.select(Some(idx));
+                                self.eject(*i);
+                                return None;
+                            }
                         }
                         self.side_state.select(Some(idx));
                         if right {
@@ -2765,6 +2856,9 @@ impl App {
                             }
                             match item {
                                 SideItem::Mount(i) => items.push(("Unmount".into(), MenuAction::Unmount(i))),
+                                SideItem::Drive(i) if drives::can_eject() => {
+                                    items.push(("Eject".into(), MenuAction::Eject(i)))
+                                }
                                 SideItem::Place { path, bookmark: true, .. } => {
                                     items.push(("Remove from Places".into(), MenuAction::Bookmark(path)))
                                 }

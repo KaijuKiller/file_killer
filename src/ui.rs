@@ -8,6 +8,7 @@
 
 use crate::app::{App, CredTarget, Focus, InputKind, MainView, MenuAction, Modal, NetRow, PreviewInfo, SideItem, HELP};
 use crate::config::{SortKey, ViewMode};
+use crate::drives;
 use crate::fs_ops;
 use crate::icons::{self, Kind, Px};
 use crate::preview::{self, ThumbData, ThumbKey};
@@ -291,6 +292,15 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     let trash = fs_ops::trash_files_dir();
     let base = Style::default().bg(t.bg).fg(t.fg);
 
+    // every drive's bar is as long as the longest "free" text leaves room for
+    let free_w = app
+        .drives
+        .iter()
+        .filter_map(|d| fs_ops::disk_space(&d.path))
+        .map(|(f, _)| w(&free_text(f)) as usize)
+        .max()
+        .unwrap_or(0);
+    let bar_cells = width.saturating_sub(3 + free_w + 1).min(12);
     let items: Vec<ListItem> = app
         .sidebar
         .iter()
@@ -303,6 +313,24 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
                         base.fg(t.accent).add_modifier(Modifier::BOLD),
                     ));
                 }
+                SideItem::DriveSpace(d) => {
+                    let path = app.drives.get(*d).map(|d| d.path.as_path());
+                    return ListItem::new(drive_space_line(&t, path, width, bar_cells));
+                }
+                SideItem::Drive(d) => match app.drives.get(*d) {
+                    Some(d) => {
+                        let busy = app.ejecting.as_ref() == Some(&d.path);
+                        let button = if busy {
+                            format!(" {} ", spinner())
+                        } else if drives::can_eject() {
+                            " ⏏ ".to_string()
+                        } else {
+                            String::new()
+                        };
+                        (d.icon(), d.label.clone(), Some(d.path.clone()), button)
+                    }
+                    None => ("▤", "?".into(), None, String::new()),
+                },
                 SideItem::Place { label, icon, path, .. } => (icon, label.clone(), Some(path.clone()), String::new()),
                 SideItem::Trash => {
                     let n = std::fs::read_dir(&trash).map(|r| r.count()).unwrap_or(0);
@@ -335,13 +363,20 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
             } else {
                 base
             };
-            let extra_st = if active || is_target { row } else { row.fg(t.muted) };
-            ListItem::new(Line::from(vec![
-                Span::styled(text, row),
-                Span::styled(extra, extra_st),
-                Span::styled(" ".repeat(pad), row),
-            ]))
-            .style(row)
+            let extra_st = if active || is_target || is_cursor {
+                row
+            } else if matches!(it, SideItem::Drive(_)) {
+                row.fg(t.accent)
+            } else {
+                row.fg(t.muted)
+            };
+            // a drive's eject button sits at the right end of its row
+            let spans = if matches!(it, SideItem::Drive(_)) {
+                vec![Span::styled(text, row), Span::styled(" ".repeat(pad), row), Span::styled(extra, extra_st)]
+            } else {
+                vec![Span::styled(text, row), Span::styled(extra, extra_st), Span::styled(" ".repeat(pad), row)]
+            };
+            ListItem::new(Line::from(spans)).style(row)
         })
         .collect();
     // the box title already says PLACES, so the list starts below that heading
@@ -350,6 +385,32 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     st.select(cursor);
     f.render_stateful_widget(List::new(items).style(base), list_area, &mut st);
     *app.side_state.offset_mut() = st.offset().max(skip);
+}
+
+/// The line under a drive: a bar of how full it is (filled = used) and the
+/// free space, e.g. "   █████░░░░░░░ 41 GiB free".
+fn free_text(free: u64) -> String {
+    format!(" {} free", fs_ops::human_size(free))
+}
+
+fn drive_space_line(t: &Theme, path: Option<&Path>, width: usize, cells: usize) -> Line<'static> {
+    let base = Style::default().bg(t.bg);
+    let Some((free, total)) = path.and_then(fs_ops::disk_space) else {
+        return Line::styled("", base);
+    };
+    let label = free_text(free);
+    let cells = cells.min(width.saturating_sub(3 + w(&label) as usize + 1));
+    if cells < 4 {
+        return Line::styled(format!("  {}", label.trim_start()), base.fg(t.muted));
+    }
+    let used =
+        if total == 0 { 0 } else { ((total - free.min(total)) as f64 / total as f64 * cells as f64).round() as usize };
+    Line::from(vec![
+        Span::styled("   ", base),
+        Span::styled("█".repeat(used), base.fg(t.accent)),
+        Span::styled("█".repeat(cells - used), base.fg(t.select)),
+        Span::styled(label, base.fg(t.muted)),
+    ])
 }
 
 // ---------------------------------------------------------------------------

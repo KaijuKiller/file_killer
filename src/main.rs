@@ -2,6 +2,7 @@
 
 mod app;
 mod config;
+mod drives;
 mod fs_ops;
 mod icons;
 mod network;

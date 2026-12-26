@@ -2,6 +2,9 @@
 
 The release workflow copies the section for the version being released into the GitHub release notes.
 
+## Unreleased
+- **Drives:** USB drives and SD cards get their own DRIVES section in the sidebar, each with a bar showing how full it is and its free space, and an eject button (⏏, `e`, or right-click → Eject) that unmounts the drive and powers it off with `udisksctl`. The status line says when a drive is plugged in, and if one can't be ejected because it's in use, it names the program holding it. SD cards (▣) and USB drives (▤) have their own icons. Drives mounted under `/mnt` stay under Devices.
+
 ## 0.3.1
 - **Dependencies:** updated to ratatui 0.30. This removes `lru` 0.12, which had two soundness advisories (RUSTSEC-2026-0002 and RUSTSEC-2026-0253), and the unmaintained `paste` crate, and replaces yanked versions of serde and pin-project-lite. The interface looks and works the same.
 - **Project:** ready to be public. It now has CI on every push and pull request (formatting, clippy, tests, the Nix package), Dependabot, issue and pull request templates, `CONTRIBUTING.md` and `SECURITY.md`. The NixOS instructions use the public `github:KaijuKiller/file_killer` flake URL.
