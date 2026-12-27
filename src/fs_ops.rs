@@ -261,6 +261,26 @@ pub fn disk_space(p: &Path) -> Option<(u64, u64)> {
     Some((st.f_bavail as u64 * bs, st.f_blocks as u64 * bs))
 }
 
+/// A file that looks like a program but isn't executable yet: a script
+/// (`#!`), a Linux program (ELF) or an AppImage.
+pub fn runnable(e: &Entry) -> bool {
+    if e.is_dir || e.is_exec() || e.broken_link {
+        return false;
+    }
+    if e.extension() == "appimage" {
+        return true;
+    }
+    let mut head = [0u8; 4];
+    let n = fs::File::open(&e.path).and_then(|mut f| std::io::Read::read(&mut f, &mut head)).unwrap_or(0);
+    head[..n].starts_with(b"#!") || head[..n] == *b"\x7fELF"
+}
+
+/// `mode` with execute added wherever it can be read (chmod +x, minus the
+/// people who can't read it anyway).
+pub fn with_exec(mode: u32) -> u32 {
+    mode | ((mode & 0o444) >> 2)
+}
+
 pub fn which(cmd: &str) -> bool {
     std::env::var_os("PATH")
         .map(|paths| {
@@ -654,6 +674,36 @@ pub fn restore_from_trash(p: &Path) -> io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exec_bits_follow_read_bits() {
+        assert_eq!(with_exec(0o644), 0o755);
+        assert_eq!(with_exec(0o600), 0o700);
+        assert_eq!(with_exec(0o640), 0o750);
+        assert_eq!(with_exec(0o755), 0o755);
+    }
+
+    #[test]
+    fn runnable_files() {
+        let dir = std::env::temp_dir().join(format!("fk-runnable-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("script.sh"), "#!/bin/sh\necho hi\n").unwrap();
+        fs::write(dir.join("prog"), b"\x7fELF\x02\x01").unwrap();
+        fs::write(dir.join("Tool.AppImage"), b"anything").unwrap();
+        fs::write(dir.join("notes.txt"), "hello").unwrap();
+        fs::write(dir.join("run.sh"), "#!/bin/sh\n").unwrap();
+        fs::set_permissions(dir.join("run.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+        let entries = read_dir(&dir, true).unwrap();
+        let get = |n: &str| entries.iter().find(|e| e.name == n).unwrap();
+        assert!(runnable(get("script.sh")));
+        assert!(runnable(get("prog")));
+        assert!(runnable(get("Tool.AppImage")));
+        assert!(!runnable(get("notes.txt")));
+        // already executable: Run is offered instead
+        assert!(!runnable(get("run.sh")));
+        assert!(get("run.sh").is_exec());
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn natural_sort() {

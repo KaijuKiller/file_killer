@@ -186,6 +186,12 @@ impl CredForm {
 pub enum MenuAction {
     Open,
     OpenWith,
+    /// Start an executable file on its own (programs with windows).
+    Run(PathBuf),
+    /// Run an executable file inside file_killer's terminal and wait for Enter.
+    RunInTerminal(PathBuf),
+    /// chmod +x (for whoever can read it), so Run appears.
+    MakeExecutable(PathBuf),
     Edit,
     Cut,
     Copy,
@@ -286,6 +292,11 @@ pub enum Modal {
     },
     Help {
         scroll: u16,
+    },
+    /// Enter on an executable file asks: Run, Run in terminal, Open, Esc.
+    RunAsk {
+        path: PathBuf,
+        sel: usize,
     },
     Message {
         title: String,
@@ -474,7 +485,7 @@ fn editor() -> String {
 pub const HELP: &[(&str, &str)] = &[
     ("", "Navigation"),
     ("↑/↓/←/→ j/k, PgUp/PgDn, Home/End", "Move cursor (←/→ move sideways in icon view)"),
-    ("Enter / l (→ in details view)", "Open folder or file"),
+    ("Enter / l (→ in details view)", "Open folder or file (a program asks: Run / Run in terminal / Open)"),
     ("double click", "Open folder or file"),
     ("h, Alt+↑ (← in details view)", "Parent folder"),
     ("Backspace, Alt+←", "Back"),
@@ -803,6 +814,48 @@ impl App {
         self.cwd == fs_ops::trash_files_dir()
     }
 
+    /// Enter / double-click: an executable file asks how to open it first.
+    fn activate(&mut self) -> Option<Action> {
+        match self.current() {
+            Some(e) if e.is_exec() && !self.in_trash() => {
+                self.modal = Modal::RunAsk { path: e.path.clone(), sel: 0 };
+                None
+            }
+            _ => self.open_entry(false),
+        }
+    }
+
+    /// Start an executable on its own, in its folder, detached from file_killer.
+    fn run_detached(&mut self, p: &Path) {
+        let dir = p.parent().map(Path::to_path_buf).unwrap_or_else(|| self.cwd.clone());
+        let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match Command::new(p)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn()
+        {
+            Ok(_) => self.set_status(format!("Running {name}")),
+            Err(e) => self.set_error(format!("{name}: {e}")),
+        }
+    }
+
+    fn make_executable(&mut self, p: &Path) {
+        let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let res = fs::metadata(p).and_then(|m| {
+            fs::set_permissions(p, fs::Permissions::from_mode(fs_ops::with_exec(m.permissions().mode())))
+        });
+        match res {
+            Ok(()) => {
+                self.set_status(format!("{name} is executable"));
+                self.refresh();
+            }
+            Err(e) => self.set_error(format!("chmod failed: {e}")),
+        }
+    }
+
     fn open_entry(&mut self, dirs_only: bool) -> Option<Action> {
         let e = self.current()?.clone();
         if e.is_dir {
@@ -1086,6 +1139,14 @@ impl App {
         let window = terminal_window_available();
         let mut v: Vec<(String, &'static str, MenuAction)> = Vec::new();
         let mut add = |l: &str, k: &'static str, a: MenuAction| v.push((l.to_string(), k, a));
+        if let Some(e) = cur.as_ref().filter(|_| !self.in_trash()) {
+            if e.is_exec() {
+                add("Run", "", MenuAction::Run(e.path.clone()));
+                add("Run in terminal", "", MenuAction::RunInTerminal(e.path.clone()));
+            } else if fs_ops::runnable(e) {
+                add("Make executable", "", MenuAction::MakeExecutable(e.path.clone()));
+            }
+        }
         if cur.is_some() {
             add("Open", "⏎", MenuAction::Open);
             add("Open with…", "", MenuAction::OpenWith);
@@ -1700,10 +1761,17 @@ impl App {
         if let Some(e) = &entry {
             let n = self.targets().len();
             let many = if n > 1 { format!(" ({n} items)") } else { String::new() };
+            if e.is_exec() && !in_trash {
+                items.push(("Run".into(), MenuAction::Run(e.path.clone())));
+                items.push(("Run in terminal".into(), MenuAction::RunInTerminal(e.path.clone())));
+            }
             items.push(("Open".into(), MenuAction::Open));
             items.push(("Open with…".into(), MenuAction::OpenWith));
             if !e.is_dir {
                 items.push(("Edit in $EDITOR".into(), MenuAction::Edit));
+            }
+            if !in_trash && fs_ops::runnable(e) {
+                items.push(("Make executable".into(), MenuAction::MakeExecutable(e.path.clone())));
             }
             if e.is_dir && !in_trash {
                 sep(&mut items);
@@ -1836,6 +1904,9 @@ impl App {
         self.modal = Modal::None;
         match a {
             MenuAction::Open => return self.open_entry(false),
+            MenuAction::Run(p) => self.run_detached(&p),
+            MenuAction::RunInTerminal(p) => return Some(run_in_terminal(&p)),
+            MenuAction::MakeExecutable(p) => self.make_executable(&p),
             MenuAction::OpenWith => {
                 let t = self.targets();
                 if !t.is_empty() {
@@ -2035,7 +2106,7 @@ impl App {
                 self.toggle_bookmark(p);
             }
             KeyCode::Char('l') if ctrl => self.goto_prompt(),
-            KeyCode::Char('o') if ctrl => return self.open_entry(false),
+            KeyCode::Char('o') if ctrl => return self.activate(),
             KeyCode::Char('f') if ctrl => self.filter_prompt(),
             KeyCode::Char('h') if ctrl => self.toggle_hidden(),
             KeyCode::Char('r') if ctrl => self.refresh(),
@@ -2056,7 +2127,7 @@ impl App {
             KeyCode::PageDown => self.move_cursor(self.page()),
             KeyCode::Home | KeyCode::Char('g') => self.move_cursor(isize::MIN / 2),
             KeyCode::End | KeyCode::Char('G') => self.move_cursor(isize::MAX / 2),
-            KeyCode::Enter => return self.open_entry(false),
+            KeyCode::Enter => return self.activate(),
             KeyCode::Right | KeyCode::Char('l') => return self.open_entry(true),
             KeyCode::Left | KeyCode::Char('h') => self.go_up(),
             KeyCode::Backspace => self.go_back(),
@@ -2272,6 +2343,32 @@ impl App {
                     },
                     Some(false) => {}
                     None => self.modal = Modal::Confirm { title, message, yes, action, sel },
+                }
+                None
+            }
+            Modal::RunAsk { path, mut sel } => {
+                let pick = match k.code {
+                    KeyCode::Right | KeyCode::Tab | KeyCode::Char('l') => {
+                        sel = (sel + 1) % 3;
+                        None
+                    }
+                    KeyCode::Left | KeyCode::BackTab | KeyCode::Char('h') => {
+                        sel = (sel + 2) % 3;
+                        None
+                    }
+                    KeyCode::Enter => Some(sel),
+                    KeyCode::Char('r') => Some(0),
+                    KeyCode::Char('t') => Some(1),
+                    KeyCode::Char('o') => Some(2),
+                    KeyCode::Esc | KeyCode::Char('q') => Some(3),
+                    _ => None,
+                };
+                match pick {
+                    Some(0) => self.run_detached(&path),
+                    Some(1) => return Some(run_in_terminal(&path)),
+                    Some(2) => return self.open_file(&path),
+                    Some(_) => {}
+                    None => self.modal = Modal::RunAsk { path, sel },
                 }
                 None
             }
@@ -2943,7 +3040,7 @@ impl App {
                                 self.context_menu(hit.is_some(), x, y);
                             } else if dbl && hit.is_some() {
                                 self.last_click = None;
-                                return self.open_entry(false);
+                                return self.activate();
                             }
                         }
                         MainView::Network => {
@@ -3043,6 +3140,13 @@ impl App {
                 }
             }
             (Modal::Creds(form), Some(i)) => form.focus = i,
+            (Modal::RunAsk { sel, .. }, Some(i)) => {
+                if i < 3 {
+                    *sel = i;
+                    return self.modal_key(enter);
+                }
+                self.modal = Modal::None;
+            }
             (Modal::Confirm { .. }, Some(i)) => {
                 let k = if i == 0 { KeyCode::Char('y') } else { KeyCode::Char('n') };
                 return self.modal_key(KeyEvent::new(k, KeyModifiers::NONE));
@@ -3134,6 +3238,22 @@ fn spawn_terminal_window(dir: &Path) -> Result<String, String> {
         .spawn()
         .map_err(|e| format!("{prog}: {e}"))?;
     Ok(prog)
+}
+
+/// Run an executable in file_killer's own terminal; afterwards say how it
+/// ended and wait for Enter, so its output can be read.
+fn run_in_terminal(p: &Path) -> Action {
+    let dir = p.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
+    Action::Run {
+        program: "sh".into(),
+        args: vec![
+            "-c".into(),
+            r#""$0"; s=$?; printf '\n[%s exited with %s] Press Enter to go back to file_killer ' "${0##*/}" "$s"; read _"#
+                .into(),
+            p.to_string_lossy().into_owned(),
+        ],
+        cwd: dir,
+    }
 }
 
 fn describe(t: &[PathBuf]) -> String {

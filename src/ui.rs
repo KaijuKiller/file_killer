@@ -1262,6 +1262,27 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
             items.push((cr, 1));
             hint_line(f, &t, inner, "← → choose · ⏎ confirm · Esc cancel");
         }
+        Modal::RunAsk { path, sel } => {
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            rect = centered(62, 8, area);
+            let inner = popup(f, &t, &format!("Run \"{name}\"?"), rect, t.accent);
+            f.render_widget(
+                Paragraph::new("It's an executable file.").style(Style::default().bg(t.surface).fg(t.fg)),
+                Rect::new(inner.x + 1, inner.y + 1, inner.width.saturating_sub(2), 1),
+            );
+            let by = inner.y + inner.height.saturating_sub(3);
+            let labels = [" Run ", " Run in terminal ", " Open "];
+            let total = labels.iter().map(|l| w(l)).sum::<u16>() + 3 * (labels.len() as u16 - 1);
+            let mut bx = inner.x + inner.width.saturating_sub(total) / 2;
+            for (i, l) in labels.iter().enumerate() {
+                let r = Rect::new(bx, by, w(l), 1);
+                let st = if *sel == i { row_style(&t, true) } else { Style::default().bg(t.raised).fg(t.fg) };
+                f.render_widget(Paragraph::new(*l).style(st), r);
+                items.push((r, i));
+                bx += w(l) + 3;
+            }
+            hint_line(f, &t, inner, "← → choose · ⏎ do it · Esc cancel");
+        }
         Modal::Palette { input, sel } => {
             let list = app.palette_items(&input.value);
             let hgt = (list.len() as u16 + 5).clamp(8, area.height.saturating_sub(4).clamp(8, 24));
@@ -1429,7 +1450,7 @@ fn draw_modal(f: &mut Frame, app: &mut App, area: Rect) {
             let title = match mitems.first().map(|(_, a)| a) {
                 Some(MenuAction::DropMove { dest, .. }) => format!("Drop into {}", fit(&folder_name(dest), 24)),
                 Some(MenuAction::DropTrash(_)) => "Drop on Trash".to_string(),
-                Some(MenuAction::Open) => "Actions".to_string(),
+                Some(MenuAction::Open | MenuAction::Run(_)) => "Actions".to_string(),
                 _ => "Folder".to_string(),
             };
             let inner = popup(f, &t, &title, rect, t.accent);

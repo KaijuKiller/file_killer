@@ -2,6 +2,9 @@
 
 The release workflow copies the section for the version being released into the GitHub release notes.
 
+## Unreleased
+- **Run programs:** pressing `Enter` (or double-clicking) on an executable file asks whether to **Run** it, **Run in terminal** or **Open** it, instead of handing it to the default app. Run starts it on its own in its folder (for programs with windows); Run in terminal runs it inside file_killer, then shows how it exited and waits for `Enter` so its output can be read. Both are also in the right-click menu and the command menu. Scripts, Linux programs and AppImages that aren't executable yet get a **Make executable** item (`chmod +x` for everyone who can read the file).
+
 ## 0.4.0
 - **Drives:** USB drives and SD cards get their own DRIVES section in the sidebar, each with a bar showing how full it is and its free space, and an eject button (⏏, `e`, or right-click → Eject) that unmounts the drive and powers it off with `udisksctl`. The status line says when a drive is plugged in, and if one can't be ejected because it's in use, it names the program holding it. SD cards (▣) and USB drives (▤) have their own icons. Drives mounted under `/mnt` stay under Devices.
 - **Project:** `docs/RELEASING.md` describes the release process, and `scripts/release-kit.sh` checks a release before it goes out (formatting, clippy, tests on every architecture, the Nix package, all 8 downloads and their checksums).

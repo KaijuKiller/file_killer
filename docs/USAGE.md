@@ -28,6 +28,7 @@
   - compress to .tar.gz or .zip, extract here
   - properties, including a permission editor (chmod)
   - open, open with…, edit in `$EDITOR`, open a terminal here
+  - **run programs:** `Enter` on an executable file asks whether to **Run** it (on its own, for programs with windows), **Run in terminal** (inside file_killer; shows its output and waits for `Enter`) or **Open** it as a document. Run and Run in terminal are also in the right-click menu. Scripts (`#!`), Linux programs and AppImages that aren't executable yet get **Make executable** there instead (`chmod +x`).
 - **Live updates:** the folder on screen refreshes by itself when files are added, changed, renamed or removed by other programs. It uses inotify, plus a check every 2 seconds for network shares, and keeps the cursor, marks, filter and scroll position. The Devices list follows drives being plugged in or removed.
 - **Selection and navigation:**
   - mark several items, select all, filter by name
